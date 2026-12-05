@@ -72,3 +72,21 @@ const PLAN = {
     ['Fried chicken 2pc',450,25],['Chicken roll (outside)',450,22],['Fruit bowl',100,1],['Roasted chana 40g',150,8]
   ]
 };
+PLAN.start={
+'Leg press':[40,'30-50 kg (ask trainer if plate-loaded)'],
+'Chest press machine':[20,'15-25 kg'],'Lat pulldown':[30,'25-35 kg'],'Seated row machine':[25,'20-30 kg'],
+'Shoulder press machine':[15,'10-20 kg'],'Leg curl':[20,'15-25 kg'],'Leg extension':[20,'15-25 kg'],
+'Plank (sec)':[0,'Bodyweight - hold 20-30 sec'],'Treadmill incline walk (min)':[0,'Speed 4-5 km/h, incline 5-8%'],
+'Goblet squat to bench':[8,'8-12 kg dumbbell held at chest (or bodyweight first)'],'Glute bridge':[0,'Bodyweight'],'Home glute bridge':[0,'Bodyweight'],
+'Triceps pushdown':[15,'10-20 kg on the cable'],'DB biceps curl':[5,'4-8 kg each hand'],'Hammer curl':[5,'4-8 kg each hand'],
+'DB Romanian deadlift':[8,'6-10 kg each hand'],'Standing calf raise':[0,'Bodyweight, or 20-30 kg on the machine'],
+'Incline DB press':[8,'6-10 kg each hand'],'Assisted pull-up':[40,'ASSIST 35-45 kg (more assist = easier)'],
+'Lateral raise':[3,'2-4 kg each hand - small weights, strict form'],'Chest-supported row':[8,'6-10 kg each hand'],
+'Face pull':[10,'8-15 kg on the cable, rope attachment'],'Hip thrust':[20,'Empty 20 kg bar, or bodyweight first'],
+'Walking lunge':[0,'Bodyweight first, then 4-6 kg each hand'],'Back extension':[0,'Bodyweight'],
+'Push-ups (knees ok)':[0,'Bodyweight'],'Bodyweight squat to chair':[0,'Bodyweight'],'Reverse lunge':[0,'Bodyweight'],'Table row':[0,'Bodyweight']
+};
+PLAN.findWeight=['Pick a light weight and do 12 slow reps.','Ask: could I have done 3-4 more? YES = right weight. Could do 6+ more = add 1 plate/2.5 kg and retry next set. Struggled by rep 8 = go lighter.','Write what you used. Week 1 is for learning the movement - light is correct, not weak. Add weight only when every set hits the top reps.'];
+PLAN.warmup=['5 min easy walk on the treadmill','Arm circles x10 each way, hip circles x10','1 very light practice set of your first exercise (12 reps)'];
+PLAN.cooldown=['2-3 min slow walk','Stretch chest, quads and hamstrings 20-30 sec each','Drink water, eat protein within 1-2 hours'];
+PLAN.day1=['Arrive 10 min early and ask the trainer to show you each machine once - it is free and normal.','Sets = rounds, reps = lifts per round. 2x10-12 means 10-12 lifts, rest 60-90 sec, repeat once.','Lift for 1-2 sec, lower for 2-3 sec. Never jerk the weight. Breathe out on the effort.','Stop a set if you feel sharp pain, dizziness or chest pain. Dull muscle ache the next 1-2 days is normal.','You should finish feeling you could do 3-4 more reps. If wrecked, you went too heavy.'];

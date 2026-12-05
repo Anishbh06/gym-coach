@@ -23,7 +23,8 @@ const info=n=>PLAN.info[n]||PLAN.info[Object.keys(S.swaps).find(k=>S.swaps[k]===
 function lastEx(name){for(let i=S.workouts.length-1;i>=0;i--){const e=S.workouts[i].ex.find(x=>x.name===name);if(e)return e}return null}
 function lastSets(name){const e=lastEx(name);return e?e.sets.filter(s=>s.w||s.r).map(s=>(s.w||'BW')+'x'+(s.r||'?')).join(', '):''}
 function suggest(name,reps){const e=lastEx(name);if(!e)return '';const ss=e.sets.filter(s=>+s.r>0);if(!ss.length)return '';
-  const top=+String(reps).split('-').pop(),w=Math.max(...ss.map(s=>+s.w||0));
+  const top=+String(reps).split('-').pop(),low=+String(reps).split('-')[0],w=Math.max(...ss.map(s=>+s.w||0));
+  if(w&&low&&ss.some(s=>+s.r<low-1))return 'Last time was too heavy - drop to '+Math.max(0,w-2.5)+' kg';
   if(top&&ss.every(s=>+s.r>=top))return w?'Try '+(w+2.5)+' kg today':'Add reps or a light weight';return w?'Same '+w+' kg - beat your reps':'Beat your reps'}
 function sums(date){const f=S.food.filter(x=>x.date===date);return {kcal:f.reduce((a,x)=>a+x.kcal,0),p:f.reduce((a,x)=>a+x.p,0),n:f.length}}
 function bar(v,max){return `<div class="bar"><i style="width:${Math.min(100,Math.round(v/max*100))}%"></i></div>`}
@@ -45,12 +46,15 @@ function showEx(n){
   const i=info(n)||{},sel=n.replace(/ \((sec|min)\)/,'');
   const yt='https://www.youtube.com/results?search_query='+encodeURIComponent(sel+' proper form beginner gym');
   const d=document.createElement('div');d.className='sheet';d.onclick=e=>{if(e.target===d)d.remove()};
-  d.innerHTML=`<div><div class="row" style="align-items:flex-start"><div><div class="eyebrow">how to</div><div style="font-size:22px;font-weight:800;letter-spacing:-.02em">${esc(n)}</div></div><button class="sec sm fix" onclick="this.closest('.sheet').remove()">✕</button></div>
-  ${i.m?`<div class="pill" style="margin:10px 0;border-radius:12px;white-space:normal">🏋️ ${esc(i.m)}</div>`:''}
-  ${i.s?`<ol style="padding-left:20px;margin:10px 0">${i.s.map(x=>`<li style="margin:7px 0">${esc(x)}</li>`).join('')}</ol>`:'<div class="mut">No guide saved - tap the video link.</div>'}
-  ${i.t?`<div class="card" style="margin:8px 0">💡 ${esc(i.t)}</div>`:''}${i.w?`<div class="card" style="margin:8px 0">⚖️ <b>Weight:</b> ${esc(i.w)}</div>`:''}${i.alt&&i.alt!=='-'?`<div class="mut">Too hard / machine busy? Try: <b>${esc(i.alt)}</b></div>`:''}
-  <a href="${yt}" target="_blank" rel="noopener"><button class="full" style="margin-top:14px">▶ Watch a demo</button></a>
-  <div class="mut" style="margin-top:10px">Not sure where the machine is? Every machine has a picture placard - or ask the gym trainer to show you once.</div></div>`;
+  const st=startTxt(n);
+  d.innerHTML=`<div><div class="row" style="align-items:flex-start"><div><div class="eyebrow">how to</div><div style="font-size:21px;font-weight:800;letter-spacing:-.02em">${esc(n)}</div></div><button class="sec sm fix" onclick="this.closest('.sheet').remove()">✕</button></div>
+  ${i.m?`<div class="mut" style="margin:8px 0 4px">🏋️ ${esc(i.m)}</div>`:''}
+  ${st?`<div class="pill" style="margin:6px 0 4px;white-space:normal">⚖️ Start: ${esc(st)}</div>`:''}
+  ${i.s?`<div class="eyebrow" style="margin:16px 0 8px">steps</div><div>${i.s.map((x,k)=>`<div style="display:flex;gap:12px;margin:0 0 10px"><b class="grad mono" style="flex:0 0 18px">${k+1}</b><span>${esc(x)}</span></div>`).join('')}</div>`:'<div class="mut">No guide saved - tap the video link.</div>'}
+  ${i.t?`<div style="margin:6px 0;padding:10px 12px;border-radius:12px;background:rgba(45,212,191,.08)">💡 ${esc(i.t)}</div>`:''}
+  <details style="margin-top:12px"><summary class="mut">⚖️ How do I pick the weight? ▾</summary><div style="margin-top:8px">${PLAN.findWeight.map((x,k)=>`<div style="margin:6px 0">${k+1}. ${esc(x)}</div>`).join('')}</div></details>
+  ${i.alt&&i.alt!=='-'?`<details style="margin-top:8px"><summary class="mut">Too hard or machine busy? ▾</summary><div style="margin-top:8px">Try: <b>${esc(i.alt)}</b></div></details>`:''}
+  <a href="${yt}" target="_blank" rel="noopener"><button class="full" style="margin-top:16px">▶ Watch a demo</button></a></div>`;
   document.body.appendChild(d);
 }
 
@@ -75,6 +79,7 @@ function viewToday(){
   <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap"><span class="pill">🔥 ${streak()} day streak</span><span class="pill">${esc(ph.name)}</span></div></div>
   <div style="flex:.9;text-align:center">${ring(ws/td,112,10,'g',ws+'/'+td,'this week')}</div></div>
   <div class="mut" style="margin-top:10px">${ws>=PLAN.profile.min_days?'Weekly floor reached ✅ - the rest is a bonus.':ws+' of '+PLAN.profile.min_days+' minimum sessions done this week.'}</div></div>
+  ${weekStrip()}${S.workouts.length<2?`<details class="card" open><summary><b>📘 Gym day 1 - read once</b></summary><ul style="padding-left:18px;margin:8px 0 0">${PLAN.day1.map(x=>`<li style="margin:6px 0">${esc(x)}</li>`).join('')}</ul></details>`:''}
   <div class="card"><div class="eyebrow">energy check</div><div style="margin:4px 0 10px;font-weight:600">How do you feel today?</div>
   <div class="row">${eb('low','😴 Low')}${eb('ok','😐 OK')}${eb('high','⚡ Great')}</div>
   ${en==='low'?'<div class="mut" style="margin-top:10px">Light mode on: fewer exercises, max 2 sets, lighter weights. A short session still counts.</div>':''}</div>
@@ -89,23 +94,30 @@ function viewToday(){
   <button class="full" onclick="startWorkout('${nw.id}')">💪 Start gym session</button><div class="sp"></div>
   <button class="sec full" onclick="startWorkout('H')">🏠 Can't go - Home 20 min</button></div>`;
 }
+function weekStrip(){const W=new Set(S.workouts.map(w=>w.date)),d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));let h='';
+  for(const L of 'MTWTFSS'){const k=ymd(d),on=W.has(k),t=k===today();h+=`<div style="text-align:center;flex:1"><div class="mut mono" style="font-size:10px">${L}</div><div style="margin-top:4px;height:30px;border-radius:10px;display:grid;place-items:center;background:${on?'linear-gradient(135deg,#2dd4bf,#818cf8)':'rgba(255,255,255,.06)'};${t?'outline:2px solid #fff;':''}color:#07080c;font-weight:800">${on?'✓':''}</div></div>`;d.setDate(d.getDate()+1)}
+  return `<div class="card"><div class="row" style="gap:6px">${h}</div></div>`}
 function saveSteps(){const el=$('#steps');if(el.value!==''&&+el.value>=0){S.steps[today()]=+el.value;save();render()}}
 function addWater(n){S.water[today()]=Math.max(0,(S.water[today()]||0)+n);save();render()}
 
 /* ---------- workout ---------- */
+function startKg(n){const e=lastEx(n);if(e){const ws=e.sets.map(s=>+s.w||0);const m=Math.max(...ws);if(m>0){const tx=suggest(n,(PLAN.workouts[Object.keys(PLAN.workouts).find(k=>PLAN.workouts[k].ex.some(x=>x[0]===n))]||{ex:[]}).ex.find(x=>x[0]===n)?.[2]||'10-12');const mm=tx.match(/(?:drop to|Try) ([\d.]+) kg/);return String(mm?+mm[1]:m)}}
+  const s=PLAN.start[n]||PLAN.start[Object.keys(S.swaps).find(k=>S.swaps[k]===n)];return s&&s[0]?String(s[0]):''}
+function startTxt(n){const s=PLAN.start[n]||PLAN.start[Object.keys(S.swaps).find(k=>S.swaps[k]===n)];return s?s[1]:''}
 function startWorkout(id){
   const w=PLAN.workouts[id],sess=sessionFor(w);
-  draft={id,name:w.name,light:sess.light,note:w.note||'',ex:sess.ex.map(e=>({name:e[0],target:e[1]+' × '+e[2],reps:e[2],sets:Array.from({length:e[1]},()=>({w:'',r:'',done:false}))}))};
+  draft={id,name:w.name,light:sess.light,note:w.note||'',ex:sess.ex.map(e=>({name:e[0],target:e[1]+' × '+e[2],reps:e[2],sets:Array.from({length:e[1]},()=>({w:startKg(e[0]),r:'',done:false}))}))};
   tab='workout';render();window.scrollTo(0,0);
 }
 function viewWorkout(){
   if(!draft)return viewToday();const ph=curPhase();
   return `<div class="stick"><div class="row"><div><div style="font-size:20px;font-weight:800;letter-spacing:-.02em">${esc(draft.name)}</div><div class="mut mono" id="wp"></div></div><button class="sec sm fix" onclick="draft=null;stopRest();go('today')">✕</button></div><div class="bar" style="margin-top:8px"><i id="wb" style="width:0"></i></div></div>
   <div class="mut">${esc(draft.note)} ${draft.id==='H'?'':'Effort: '+esc(ph.effort)+'.'} Enter kg and reps, tick the set, rest starts. Tap <b>how?</b> if you're unsure about a machine.</div>`+
-  draft.ex.map((e,i)=>{const inf=info(e.name),sg=suggest(e.name,e.reps);return `<div class="card"><div class="row" style="align-items:flex-start"><div><div style="font-weight:700;font-size:17px">${esc(e.name)}</div><div class="mut mono">${e.target}</div></div><button class="sm sec fix" onclick="showEx(decodeURIComponent('${encN(e.name)}'))">how?</button></div>
-  ${inf&&inf.m?`<div class="mut" style="margin-top:6px">🏋️ ${esc(inf.m.split(' - ')[0])}</div>`:''}${sg?`<div style="margin-top:6px"><span class="pill">🎯 ${esc(sg)}</span></div>`:''}${lastSets(e.name)?`<div class="mut" style="margin-top:4px">Last: ${esc(lastSets(e.name))}</div>`:''}
+  `<details class="card"><summary><b>🔥 Warm-up (5 min)</b></summary><ul style="padding-left:18px;margin:8px 0 0">${PLAN.warmup.map(x=>`<li style="margin:5px 0">${esc(x)}</li>`).join('')}</ul></details>`+
+  draft.ex.map((e,i)=>{const inf=info(e.name),sg=suggest(e.name,e.reps),st=startTxt(e.name);return `<div class="card"><div class="row" style="align-items:flex-start"><div><div style="font-weight:700;font-size:17px">${esc(e.name)}</div><div class="mut mono">${e.target}</div></div><button class="sm sec fix" onclick="showEx(decodeURIComponent('${encN(e.name)}'))">how?</button></div>
+  ${inf&&inf.m?`<div class="mut" style="margin-top:6px">🏋️ ${esc(inf.m.split(' - ')[0])}</div>`:''}${st&&!lastEx(e.name)?`<div style="margin-top:6px"><span class="pill" style="white-space:normal">⚖️ Start: ${esc(st)}</span></div>`:''}${sg?`<div style="margin-top:6px"><span class="pill">🎯 ${esc(sg)}</span></div>`:''}${lastSets(e.name)?`<div class="mut" style="margin-top:4px">Last: ${esc(lastSets(e.name))}</div>`:''}
   <div style="margin-top:8px">${e.sets.map((s,j)=>`<div class="set"><span class="mut mono">${j+1}</span><input type="number" inputmode="decimal" placeholder="kg" value="${s.w}" oninput="draft.ex[${i}].sets[${j}].w=this.value"><input type="number" inputmode="numeric" placeholder="reps" value="${s.r}" oninput="draft.ex[${i}].sets[${j}].r=this.value"><button class="tick ${s.done?'on':''}" onclick="tickSet(${i},${j},this)">✓</button></div>`).join('')}</div></div>`}).join('')+
-  `<button class="full" onclick="finishWorkout()">Finish &amp; save 🏁</button><div style="height:100px"></div>`;
+  `<details class="card"><summary><b>🧘 Cool-down</b></summary><ul style="padding-left:18px;margin:8px 0 0">${PLAN.cooldown.map(x=>`<li style="margin:5px 0">${esc(x)}</li>`).join('')}</ul></details><button class="full" onclick="finishWorkout()">Finish &amp; save 🏁</button><div style="height:100px"></div>`;
 }
 function updWo(){if(!draft)return;let d=0,t=0;draft.ex.forEach(e=>e.sets.forEach(s=>{t++;if(s.done)d++}));const p=$('#wp');if(p){p.textContent=d+' / '+t+' sets';$('#wb').style.width=(t?d/t*100:0)+'%'}}
 function tickSet(i,j,el){const s=draft.ex[i].sets[j];s.done=!s.done;el.classList.toggle('on',s.done);if(s.done)startRest(draft.id==='H'?45:90);updWo()}
