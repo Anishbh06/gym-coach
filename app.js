@@ -5,7 +5,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let S=load();let tab='today';let draft=null;
 function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.v===1)return s}catch(e){}
-  return {v:1,profile:null,targets:{...PLAN.targets},goals:[],workouts:[],food:[],body:[],steps:{}}}
+  return {v:1,profile:null,targets:{...PLAN.targets},goals:[],workouts:[],food:[],body:[],steps:{},water:{}}}
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 const daysTo=d=>Math.ceil((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);
 function weekStart(){const d=new Date(today()+'T00:00:00');const w=(d.getDay()+6)%7;d.setDate(d.getDate()-w);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -17,48 +17,81 @@ function sums(date){const f=S.food.filter(x=>x.date===date);return {kcal:f.reduc
 function bar(v,max,color){const pc=Math.min(100,Math.round(v/max*100));return `<div class="bar"><i style="width:${pc}%;${color?'background:'+color:''}"></i></div>`}
 
 /* ---------- screens ---------- */
+const QUOTES=['Show up. The plan does the rest.','A bad session beats a skipped one.','You are 1 session away from momentum.','Protein first, everything else second.','Small and daily beats big and rare.','Miss the gym? Home 20 min. Never zero.','Your future self is watching.','Discipline is just remembering what you want.','Walk after meals. Easy win.','Sleep is part of the plan.'];
+function ring(p,size,sw,col,main,sub){const r=(size-sw)/2,c=2*Math.PI*r,d=c*Math.max(0,Math.min(1,p)),h=size/2;
+  return `<div class="ring" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}"><circle cx="${h}" cy="${h}" r="${r}" fill="none" stroke="rgba(255,255,255,.1)" stroke-width="${sw}"/><circle cx="${h}" cy="${h}" r="${r}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${d} ${c}"/></svg><div class="c"><b style="font-size:${Math.round(size/4)}px;line-height:1">${main}</b><span class="mut" style="font-size:11px">${sub}</span></div></div>`}
+function streak(){const A=new Set([...S.workouts.map(w=>w.date),...S.food.map(f=>f.date),...Object.keys(S.steps),...Object.keys(S.water||{}),...S.body.map(b=>b.date)]);
+  let n=0;const d=new Date();if(!A.has(ymd(d)))d.setDate(d.getDate()-1);while(A.has(ymd(d))){n++;d.setDate(d.getDate()-1)}return n}
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)}
+function burst(){const e=['🔥','💪','⚡','🏆','✨'];for(let i=0;i<26;i++){const s=document.createElement('span');s.className='conf';s.textContent=e[i%5];s.style.left=Math.random()*96+'vw';s.style.animationDelay=Math.random()*.5+'s';document.body.appendChild(s);setTimeout(()=>s.remove(),2600)}}
+let restT=null;
+function startRest(sec){stopRest();const end=Date.now()+sec*1000;$('#rest').style.display='flex';
+  const tick=()=>{const l=Math.ceil((end-Date.now())/1000);if(l<=0){stopRest();toast('Rest over - next set 💪');navigator.vibrate&&navigator.vibrate(300)}else $('#rt').textContent='Rest '+l+'s'};tick();restT=setInterval(tick,250)}
+function stopRest(){clearInterval(restT);$('#rest').style.display='none'}
 function viewToday(){
-  const ws=weekSessions(),t=S.targets,f=sums(today()),nw=nextWorkout();
-  const goals=S.goals.map(g=>`<span class="pill">${esc(g.name)}: <b>${Math.max(0,daysTo(g.date))}</b> days</span>`).join('');
-  const kc=f.kcal>t.kcal?'var(--warn)':'';
-  return `<h2>Today</h2><div>${goals}</div>
-  <div class="card"><b>This week: ${ws}/${PLAN.profile.target_days} sessions</b> <span class="mut">(floor ${PLAN.profile.min_days})</span>${bar(ws,PLAN.profile.target_days)}
-  <div class="mut" style="margin-top:6px">${ws>=PLAN.profile.min_days?'Floor reached - everything extra is a bonus.':'Missing a session? Do Home 20 min - never zero.'}</div></div>
-  <div class="card"><b>Next: ${esc(nw.name)}</b><div class="mut">${nw.ex.map(e=>esc(e[0])).join(' · ')}</div>
-  <div class="row" style="margin-top:10px"><button onclick="startWorkout('${nw.id}')">Start gym session</button><button class="sec" onclick="startWorkout('H')">Can't go - Home 20 min</button></div></div>
-  <div class="card"><b>Food today</b><div class="mut">${f.kcal} / ${t.kcal} kcal</div>${bar(f.kcal,t.kcal,kc)}
-  <div class="mut" style="margin-top:6px">Protein ${f.p} / ${t.protein} g</div>${bar(f.p,t.protein,'var(--ac)')}
-  <div style="margin-top:8px"><button class="sec sm" onclick="go('food')">Log food</button></div></div>
-  <div class="card"><b>Daily habits</b><div class="mut">Steps ${t.steps} · water ${t.water_l} L · sleep ${t.sleep_h} h · 10-min walk after meals</div>
-  <div class="row" style="margin-top:8px"><input id="steps" type="number" inputmode="numeric" placeholder="steps today" value="${S.steps[today()]||''}"><button class="sm fix" onclick="saveSteps()">Save</button></div></div>`;
+  const ws=weekSessions(),t=S.targets,f=sums(today()),nw=nextWorkout(),h=new Date().getHours();
+  const hi=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
+  const up=S.goals.filter(g=>daysTo(g.date)>=0).sort((a,b)=>a.date.localeCompare(b.date));
+  const g=up[0],left=g?daysTo(g.date):null;
+  let prog=0;if(g){const tot=(new Date(g.date)-new Date(S.profile.start_date))/864e5;prog=tot>0?1-left/tot:1}
+  const water=(S.water||{})[today()]||0,wTarget=Math.round(t.water_l*4);
+  const doneToday=S.workouts.some(w=>w.date===today());
+  const chk=(on,txt,extra='')=>`<div class="chk"><div class="dot ${on?'on':''}">${on?'✓':''}</div><div style="flex:1">${txt}</div>${extra}</div>`;
+  const q=QUOTES[Math.floor(Date.now()/864e5)%QUOTES.length],st=streak();
+  return `<h1>${hi} 👋</h1><div class="mut">${esc(q)}</div>
+  <div class="card hero"><div class="row"><div style="flex:1.3">${g?`<div class="mut" style="color:#bfe9e1">${esc(g.name)}</div><div class="big">${left}</div><div style="font-weight:600">days to go</div><div class="bar" style="margin-top:12px"><i style="width:${Math.round(prog*100)}%"></i></div>`:`<div class="mut">Add a goal date in Coach tab</div>`}
+  <div style="margin-top:12px"><span class="pill">🔥 ${st}-day streak</span></div></div>
+  <div style="flex:1;text-align:center">${ring(ws/PLAN.profile.target_days,112,10,'#34d399',ws+'/'+PLAN.profile.target_days,'this week')}</div></div>
+  <div class="mut" style="margin-top:10px;color:#bfe9e1">${ws>=PLAN.profile.min_days?'Weekly floor reached ✅ - the rest is a bonus.':ws+' of '+PLAN.profile.min_days+' minimum sessions done this week.'}</div></div>
+  <div class="card"><div class="row"><div><div class="mut">${doneToday?'Done today ✅':'Up next'}</div><div style="font-size:20px;font-weight:800">${esc(nw.name)}</div></div>
+  <div class="fix mut">~45 min</div></div>
+  <div style="margin:8px 0">${nw.ex.slice(0,4).map(e=>`<div class="ex"><b>${esc(e[0])}</b> ${e[1]}×${e[2]}</div>`).join('')}${nw.ex.length>4?`<div class="ex">+${nw.ex.length-4} more</div>`:''}</div>
+  <button class="full" onclick="startWorkout('${nw.id}')">💪 Start gym session</button><div class="sp"></div>
+  <button class="sec full" onclick="startWorkout('H')">🏠 Can't go - Home 20 min</button></div>
+  <h3>Today's checklist</h3><div class="card">
+  ${chk(doneToday,'Workout (gym or home)')}
+  ${chk(f.p>=t.protein*.9,`Protein <b>${f.p}</b> / ${t.protein} g`,`<button class="sm sec fix" onclick="go('food')">Log</button>`)}
+  ${chk(f.kcal>0&&f.kcal<=t.kcal*1.05,`Calories <b>${f.kcal}</b> / ${t.kcal}`)}
+  ${chk((S.steps[today()]||0)>=t.steps,`Steps <b>${S.steps[today()]||0}</b> / ${t.steps}`,`<input id="steps" type="number" inputmode="numeric" placeholder="steps" style="width:84px;padding:8px"><button class="sm fix" onclick="saveSteps()">Save</button>`)}
+  ${chk(water>=wTarget,`Water <b>${water}</b> / ${wTarget} glasses`,`<button class="sm sec fix" onclick="addWater(-1)">−</button><button class="sm fix" onclick="addWater(1)">+1 🥛</button>`)}
+  </div>`;
 }
+function addWater(n){S.water=S.water||{};S.water[today()]=Math.max(0,(S.water[today()]||0)+n);save();render()}
 function startWorkout(id){
   const w=id==='H'?PLAN.home:PLAN.rotation.find(r=>r.id===id);
-  draft={id:w.id,name:w.name,ex:w.ex.map(e=>({name:e[0],target:e[1]+' x '+e[2],sets:Array.from({length:e[1]},()=>({w:'',r:''}))})),note:w.note||''};
-  tab='workout';render();
+  draft={id:w.id,name:w.name,ex:w.ex.map(e=>({name:e[0],target:e[1]+' × '+e[2],sets:Array.from({length:e[1]},()=>({w:'',r:'',done:false}))})),note:w.note||''};
+  tab='workout';render();window.scrollTo(0,0);
 }
 function viewWorkout(){
   if(!draft)return viewToday();
-  return `<h2>${esc(draft.name)}</h2><div class="mut">${esc(draft.note)} Enter weight (kg) and reps. Leave blank = skipped.</div>`+
-  draft.ex.map((e,i)=>`<div class="card"><b>${esc(e.name)}</b> <span class="mut">${e.target}</span>${lastSets(e.name)?`<div class="mut">Last: ${esc(lastSets(e.name))}</div>`:''}
-  ${e.sets.map((s,j)=>`<div class="set"><span class="mut">#${j+1}</span><input type="number" inputmode="decimal" placeholder="kg" value="${s.w}" oninput="draft.ex[${i}].sets[${j}].w=this.value"><input type="number" inputmode="numeric" placeholder="reps" value="${s.r}" oninput="draft.ex[${i}].sets[${j}].r=this.value"></div>`).join('')}</div>`).join('')+
-  `<div class="row"><button class="ok" onclick="finishWorkout()">Finish &amp; save</button><button class="sec" onclick="draft=null;go('today')">Cancel</button></div>`;
+  return `<div class="stick"><div class="row"><div><div style="font-size:20px;font-weight:800">${esc(draft.name)}</div><div class="mut" id="wp"></div></div><button class="sec sm fix" onclick="draft=null;stopRest();go('today')">✕</button></div><div class="bar" style="margin-top:8px"><i id="wb" style="width:0"></i></div></div>
+  <div class="mut">${esc(draft.note)} Enter kg and reps, then tick the set - the rest timer starts.</div>`+
+  draft.ex.map((e,i)=>`<div class="card"><div style="font-weight:700">${esc(e.name)} <span class="mut">${e.target}</span></div>${lastSets(e.name)?`<div class="mut">Last: ${esc(lastSets(e.name))}</div>`:''}
+  ${e.sets.map((s,j)=>`<div class="set"><span class="mut">${j+1}</span><input type="number" inputmode="decimal" placeholder="kg" value="${s.w}" oninput="draft.ex[${i}].sets[${j}].w=this.value"><input type="number" inputmode="numeric" placeholder="reps" value="${s.r}" oninput="draft.ex[${i}].sets[${j}].r=this.value"><button class="tick ${s.done?'on':''}" onclick="tickSet(${i},${j},this)">✓</button></div>`).join('')}</div>`).join('')+
+  `<button class="full" onclick="finishWorkout()">Finish &amp; save 🏁</button><div style="height:90px"></div>`;
 }
+function updWo(){if(!draft)return;let d=0,t=0;draft.ex.forEach(e=>e.sets.forEach(s=>{t++;if(s.done)d++}));const p=$('#wp');if(p){p.textContent=d+' / '+t+' sets done';$('#wb').style.width=(t?d/t*100:0)+'%'}}
+function tickSet(i,j,el){const s=draft.ex[i].sets[j];s.done=!s.done;el.classList.toggle('on',s.done);if(s.done)startRest(90);updWo()}
 function finishWorkout(){
   const ex=draft.ex.map(e=>({name:e.name,sets:e.sets.map(s=>({w:s.w,r:s.r}))}));
-  const did=ex.some(e=>e.sets.some(s=>s.r));
+  const did=draft.ex.some(e=>e.sets.some(s=>s.done||s.r));
   if(!did&&!confirm('Nothing entered. Save as done anyway?'))return;
-  S.workouts.push({date:today(),type:draft.id,name:draft.name,ex});save();draft=null;go('today');
+  S.workouts.push({date:today(),type:draft.id,name:draft.name,ex});save();draft=null;stopRest();go('today');
+  burst();toast('Session saved 🔥 '+weekSessions()+'/'+PLAN.profile.target_days+' this week');
 }
-function saveSteps(){const v=+$('#steps').value;if(v>=0){S.steps[today()]=v;save();render()}}
+function saveSteps(){const v=+$('#steps').value;if($('#steps').value!==''&&v>=0){S.steps[today()]=v;save();render()}}
 function viewFood(){
-  const f=S.food.filter(x=>x.date===today()),t=sums(today());
-  return `<h2>Food</h2><div class="card"><b>${t.kcal} / ${S.targets.kcal} kcal · ${t.p} / ${S.targets.protein} g protein</b>
-  <div class="mut">Estimates are rough. Protein first, then fill calories.</div>
-  ${f.map((x,i)=>`<div class="row" style="margin-top:6px"><span>${esc(x.name)} <span class="mut">${x.kcal} kcal · ${x.p} g</span></span><button class="sm sec fix" onclick="delFood(${S.food.indexOf(x)})">x</button></div>`).join('')||'<div class="mut">Nothing logged yet.</div>'}</div>
-  <h3>Quick add</h3><div class="chips">${PLAN.foods.map((x,i)=>`<button onclick="addFood(${i})">${esc(x[0])}</button>`).join('')}</div>
-  <h3>Custom</h3><div class="card"><input id="fn" placeholder="name"><div class="row" style="margin-top:6px"><input id="fk" type="number" inputmode="numeric" placeholder="kcal"><input id="fp" type="number" inputmode="numeric" placeholder="protein g"></div>
-  <button style="margin-top:8px" onclick="addCustom()">Add</button></div>`;
+  const f=S.food.filter(x=>x.date===today()),t=sums(today()),T=S.targets,left=Math.max(0,T.protein-t.p);
+  const tip=left>=40?'Need '+left+' g more: chicken breast (46 g) or paneer + whey.':left>0?'Need '+left+' g more: whey (24 g), 3 eggs (18 g) or curd (6 g).':'Protein target hit 🎯';
+  return `<h2>Food</h2><div class="card hero"><div class="row" style="justify-content:space-around">
+  <div style="text-align:center">${ring(t.p/T.protein,110,10,'#22d3ee',t.p,'of '+T.protein+' g')}<div class="mut" style="margin-top:6px;color:#bfe9e1">Protein</div></div>
+  <div style="text-align:center">${ring(t.kcal/T.kcal,110,10,t.kcal>T.kcal?'#fb923c':'#34d399',t.kcal,'of '+T.kcal)}<div class="mut" style="margin-top:6px;color:#bfe9e1">Calories</div></div></div>
+  <div style="margin-top:12px;font-weight:600">${tip}</div></div>
+  <h3>Eaten today</h3><div class="card">${f.map(x=>`<div class="row" style="padding:6px 0"><span>${esc(x.name)}<br><span class="mut">${x.kcal} kcal · ${x.p} g protein</span></span><button class="sm sec fix" onclick="delFood(${S.food.indexOf(x)})">✕</button></div>`).join('')||'<div class="mut">Nothing logged yet - tap a food below.</div>'}</div>
+  <h3>Quick add</h3><div class="chips">${PLAN.foods.map((x,i)=>`<button onclick="addFood(${i})">${esc(x[0])} <span class="mut">${x[2]}g</span></button>`).join('')}</div>
+  <h3>Custom</h3><div class="card"><input id="fn" placeholder="What did you eat?"><div class="row" style="margin-top:8px"><input id="fk" type="number" inputmode="numeric" placeholder="kcal"><input id="fp" type="number" inputmode="numeric" placeholder="protein g"></div>
+  <button class="full" style="margin-top:10px" onclick="addCustom()">Add</button></div><div class="mut">Numbers are rough estimates - close is good enough.</div>`;
 }
 function addFood(i){const x=PLAN.foods[i];S.food.push({date:today(),name:x[0],kcal:x[1],p:x[2]});save();render()}
 function addCustom(){const n=$('#fn').value.trim(),k=+$('#fk').value,p=+$('#fp').value||0;if(!n||!(k>=0)||$('#fk').value==='')return;S.food.push({date:today(),name:n,kcal:k,p});save();render()}
@@ -78,18 +111,23 @@ function advice(){
   return {msg:`Losing ${(-r).toFixed(2)} kg/week - right on track (0.3-1.0). Keep going.`,d:0};
 }
 function viewProgress(){
-  const b=S.body.slice().sort((a,c)=>a.date.localeCompare(c.date)),w=b.filter(x=>x.weight);
-  let chart='';
-  if(w.length>=2){const W=300,H=110,min=Math.min(...w.map(x=>x.weight))-1,max=Math.max(...w.map(x=>x.weight))+1;
-    const pts=w.map((x,i)=>`${(i/(w.length-1)*(W-20)+10).toFixed(1)},${(H-10-(x.weight-min)/(max-min)*(H-20)).toFixed(1)}`).join(' ');
-    chart=`<svg viewBox="0 0 ${W} ${H}" style="width:100%"><polyline fill="none" stroke="#4ade80" stroke-width="2.5" points="${pts}"/></svg><div class="mut">${w[0].weight} kg -> ${w[w.length-1].weight} kg</div>`}
-  const ws=w.length?w[w.length-1].weight:'-';
-  return `<h2>Progress</h2><div class="card"><b>Weekly check-in</b><div class="mut">Same morning, after the toilet, before food. Waist = at the navel, relaxed.</div>
-  <div class="row" style="margin-top:8px"><input id="bw" type="number" step="0.1" inputmode="decimal" placeholder="weight kg"><input id="bwa" type="number" step="0.5" inputmode="decimal" placeholder="waist cm"></div>
-  <button style="margin-top:8px" onclick="saveBody()">Save</button></div>
-  <div class="card">${chart||'<div class="mut">Add a second weigh-in to see the chart.</div>'}<div class="mut">Now ${ws} kg · start ${w.length?w[0].weight:'-'} kg</div></div>
-  <div class="card"><b>Entries</b>${b.slice().reverse().map(x=>`<div class="mut">${x.date} · ${x.weight||'-'} kg · waist ${x.waist||'-'} cm</div>`).join('')}</div>
-  <div class="card"><b>Photos</b><div class="mut">Next set: every 2 weeks, same light, front / side / back. Keep them on your phone only (never in the app or git). Take a day-0 set now.</div></div>`;
+  const b=S.body.slice().sort((a,c)=>a.date.localeCompare(c.date)),w=b.filter(x=>x.weight),wa=b.filter(x=>x.waist);
+  let chart='',delta='';
+  if(w.length>=2){const W=320,H=130,min=Math.min(...w.map(x=>x.weight))-1,max=Math.max(...w.map(x=>x.weight))+1;
+    const P=w.map((x,i)=>[(i/(w.length-1)*(W-24)+12),(H-14-(x.weight-min)/(max-min)*(H-28))]),pts=P.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ');
+    chart=`<svg viewBox="0 0 ${W} ${H}" style="width:100%"><defs><linearGradient id="gr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34d399" stop-opacity=".35"/><stop offset="1" stop-color="#34d399" stop-opacity="0"/></linearGradient></defs>
+    <polygon points="${P[0][0]},${H} ${pts} ${P[P.length-1][0]},${H}" fill="url(#gr)"/><polyline fill="none" stroke="#34d399" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" points="${pts}"/>${P.map(p=>`<circle cx="${p[0]}" cy="${p[1]}" r="4" fill="#0b0f14" stroke="#34d399" stroke-width="2"/>`).join('')}</svg>`;
+    const d=w[w.length-1].weight-w[0].weight;delta=`<span class="pill" style="background:${d<=0?'rgba(52,211,153,.2)':'rgba(251,146,60,.2)'}">${d>0?'+':''}${d.toFixed(1)} kg since start</span>`}
+  const wd=wa.length>=2?wa[wa.length-1].waist-wa[0].waist:null;
+  const now=w.length?w[w.length-1].weight:'-';
+  return `<h2>Progress</h2><div class="card hero"><div class="mut" style="color:#bfe9e1">Current weight</div><div class="big">${now}<span style="font-size:18px"> kg</span></div>
+  <div style="margin-top:10px">${delta}${wd!==null?` <span class="pill">Waist ${wd>0?'+':''}${wd.toFixed(1)} cm</span>`:''}</div></div>
+  <div class="card">${chart||'<div class="mut">Add a second weigh-in to see your curve.</div>'}</div>
+  <h3>Weekly check-in</h3><div class="card"><div class="mut">Same morning, after the toilet, before food. Waist at the navel, relaxed.</div>
+  <div class="row" style="margin-top:10px"><input id="bw" type="number" step="0.1" inputmode="decimal" placeholder="weight kg"><input id="bwa" type="number" step="0.5" inputmode="decimal" placeholder="waist cm"></div>
+  <button class="full" style="margin-top:10px" onclick="saveBody()">Save</button></div>
+  <h3>History</h3><div class="card">${b.slice().reverse().map(x=>`<div class="row" style="padding:5px 0"><span class="mut">${x.date}</span><span style="text-align:right">${x.weight||'-'} kg · waist ${x.waist||'-'} cm</span></div>`).join('')}</div>
+  <div class="card"><b>📸 Photos</b><div class="mut">Every 2 weeks: same light, front / side / back. Keep them on your phone only.</div></div>`;
 }
 function saveBody(){const w=+$('#bw').value,a=+$('#bwa').value;if(!w&&!a)return;
   const e=S.body.find(x=>x.date===today());if(e){if(w)e.weight=w;if(a)e.waist=a}else S.body.push({date:today(),weight:w||null,waist:a||null});save();render()}
@@ -130,12 +168,12 @@ function saveSetup(){
   save();render();
 }
 /* ---------- shell ---------- */
-const TABS=[['today','Today'],['food','Food'],['progress','Progress'],['coach','Coach']];
+const TABS=[['today','Today','🏠'],['food','Food','🍗'],['progress','Progress','📈'],['coach','Coach','🧠']];
 function go(t){tab=t;render();window.scrollTo(0,0)}
 function render(){
   const v=!S.profile?viewSetup:{today:viewToday,workout:viewWorkout,food:viewFood,progress:viewProgress,coach:viewCoach}[tab];
-  $('#app').innerHTML=v();
-  $('#nav').innerHTML=TABS.map(([k,l])=>`<button class="${k===tab||(tab==='workout'&&k==='today')?'on':''}" onclick="go('${k}')">${l}</button>`).join('');
+  $('#app').innerHTML=v();if(tab==='workout')updWo();
+  $('#nav').innerHTML=TABS.map(([k,l,ic])=>`<button class="${k===tab||(tab==='workout'&&k==='today')?'on':''}" onclick="go('${k}')"><span>${ic}</span>${l}</button>`).join('');
 }
 render();
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
