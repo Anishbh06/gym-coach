@@ -4,7 +4,9 @@ const $=s=>document.querySelector(s);
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=()=>ymd(new Date());
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let S=load(),tab='today',draft=null,busy=false,rid=0;
+function theme(){const t=localStorage.getItem('gymcoach.theme')||'auto';const r=t==='auto'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):t;document.documentElement.dataset.theme=r;const m=document.querySelector('meta[name=theme-color]');if(m)m.content=r==='light'?'#f3f5fa':'#07080c'}
+function cycleTheme(){const o=['auto','dark','light'],c=localStorage.getItem('gymcoach.theme')||'auto';const n=o[(o.indexOf(c)+1)%3];localStorage.setItem('gymcoach.theme',n);theme();render();toast('Theme: '+n)}
+theme();let S=load(),tab='today',draft=null,busy=false,rid=0;
 function load(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
   if(!s||s.v!==1)s={v:1,profile:null,targets:{...PLAN.targets},goals:[],workouts:[],food:[],body:[],steps:{}};return fix(s)}
 function fix(s){s.water=s.water||{};s.energy=s.energy||{};s.swaps=s.swaps||{};s.chat=s.chat||[];s.phase=s.phase||null;
@@ -30,7 +32,7 @@ function sums(date){const f=S.food.filter(x=>x.date===date);return {kcal:f.reduc
 function bar(v,max){return `<div class="bar"><i style="width:${Math.min(100,Math.round(v/max*100))}%"></i></div>`}
 function ring(p,size,sw,col,main,sub){const r=(size-sw)/2,c=2*Math.PI*r,d=c*Math.max(0,Math.min(1,p)),h=size/2,id='g'+(++rid);
   const st=col==='g'?`url(#${id})`:col;
-  return `<div class="ring" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#818cf8"/></linearGradient></defs><circle cx="${h}" cy="${h}" r="${r}" fill="none" stroke="rgba(255,255,255,.09)" stroke-width="${sw}"/><circle class="v" cx="${h}" cy="${h}" r="${r}" fill="none" stroke="${st}" stroke-width="${sw}" stroke-linecap="round" style="--d:${d};--c:${c};stroke-dasharray:${d} ${c}"/></svg><div class="c"><b style="font-size:${Math.round(size/4.2)}px;line-height:1">${main}</b><span class="mut" style="font-size:10px">${sub}</span></div></div>`}
+  return `<div class="ring" style="width:${size}px;height:${size}px"><svg width="${size}" height="${size}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset="1" stop-color="#818cf8"/></linearGradient></defs><circle cx="${h}" cy="${h}" r="${r}" fill="none" style="stroke:var(--ov2)" stroke-width="${sw}"/><circle class="v" cx="${h}" cy="${h}" r="${r}" fill="none" stroke="${st}" stroke-width="${sw}" stroke-linecap="round" style="--d:${d};--c:${c};stroke-dasharray:${d} ${c}"/></svg><div class="c"><b style="font-size:${Math.round(size/4.2)}px;line-height:1">${main}</b><span class="mut" style="font-size:10px">${sub}</span></div></div>`}
 function streak(){const A=new Set([...S.workouts.map(w=>w.date),...S.food.map(f=>f.date),...Object.keys(S.steps),...Object.keys(S.water),...S.body.map(b=>b.date)]);
   let n=0;const d=new Date();if(!A.has(ymd(d)))d.setDate(d.getDate()-1);while(A.has(ymd(d))){n++;d.setDate(d.getDate()-1)}return n}
 function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2600)}
@@ -74,7 +76,7 @@ function viewToday(){
   const water=S.water[today()]||0,wT=Math.round(t.water_l*4),steps=S.steps[today()]||0,td=targetDays();
   const doneToday=S.workouts.some(w=>w.date===today()),sess=sessionFor(nw),q=QUOTES[Math.floor(Date.now()/864e5)%QUOTES.length];
   const eb=(v,l)=>`<button class="${en===v?'':'sec'}" onclick="setEnergy('${v}')" style="min-height:44px;padding:0 8px;animation:none">${l}</button>`;
-  return `<div><div class="eyebrow">// ${hi}</div><h1>Let's get <span class="grad">1% better</span></h1><div class="term">${esc(q)}</div></div>
+  return `<div><div class="row"><div class="eyebrow">// ${hi}</div><button class="sec sm fix" style="animation:none;min-height:34px" onclick="cycleTheme()">🌓 ${localStorage.getItem('gymcoach.theme')||'auto'}</button></div><h1>Let's get <span class="grad">1% better</span></h1><div class="term">${esc(q)}</div></div>
   <div class="card hero"><div class="row"><div style="flex:1.2">${g?`<div class="eyebrow">${esc(g.name)}</div><div class="big grad">${left}</div><div style="font-weight:600;margin-bottom:12px">days to go</div>${bar(prog,1)}`:'<div class="mut">Add a goal date in the Review tab</div>'}
   <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap"><span class="pill">🔥 ${streak()} day streak</span><span class="pill">${esc(ph.name)}</span></div></div>
   <div style="flex:.9;text-align:center">${ring(ws/td,112,10,'g',ws+'/'+td,'this week')}</div></div>
@@ -89,13 +91,13 @@ function viewToday(){
   <div class="card tile"><span class="lab">Steps</span>${ring(steps/t.steps,84,8,'g',steps>=1000?(steps/1000).toFixed(1)+'k':steps,'/'+t.steps/1000+'k')}<div class="row" style="width:100%"><input id="steps" type="number" inputmode="numeric" placeholder="steps" style="min-height:36px;padding:6px 8px"><button class="sm fix" onclick="saveSteps()">+</button></div></div>
   <div class="card tile"><span class="lab">Water</span>${ring(water/wT,84,8,'g',water,'/'+wT+' 🥛')}<div class="row" style="width:100%"><button class="sm sec" onclick="addWater(-1)">−</button><button class="sm" onclick="addWater(1)">+1</button></div></div></div>
   <div class="card"><div class="row"><div><div class="eyebrow">${doneToday?'done today ✅':'up next'} · ${esc(ph.label)}</div><div style="font-size:22px;font-weight:800;letter-spacing:-.02em">${esc(nw.name)}${sess.light?' <span class="pill">light</span>':''}</div></div><div class="fix mut mono">~${sess.light?25:ph.id===1?35:45} min</div></div>
-  <div style="margin:10px 0">${sess.ex.map(e=>`<div class="ex"><b>${esc(e[0])}</b> ${e[1]}×${e[2]}<span style="flex:1"></span><button class="sm sec" style="min-height:28px;padding:0 10px" onclick="showEx(decodeURIComponent('${encN(e[0])}'))">how?</button></div>`).join('')}</div>
+  <div style="margin:10px 0">${sess.ex.map(e=>`<div class="ex"><b>${esc(e[0])}</b> ${e[1]}×${e[2]}<span style="flex:1"></span><span class="pill" style="padding:2px 10px">${kgTag(e[0])}</span><button class="sm sec" style="min-height:28px;padding:0 10px" onclick="showEx(decodeURIComponent('${encN(e[0])}'))">how?</button></div>`).join('')}</div>
   <div class="mut" style="margin-bottom:10px">Effort: ${esc(ph.effort)}</div>
   <button class="full" onclick="startWorkout('${nw.id}')">💪 Start gym session</button><div class="sp"></div>
   <button class="sec full" onclick="startWorkout('H')">🏠 Can't go - Home 20 min</button></div>`;
 }
 function weekStrip(){const W=new Set(S.workouts.map(w=>w.date)),d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));let h='';
-  for(const L of 'MTWTFSS'){const k=ymd(d),on=W.has(k),t=k===today();h+=`<div style="text-align:center;flex:1"><div class="mut mono" style="font-size:10px">${L}</div><div style="margin-top:4px;height:30px;border-radius:10px;display:grid;place-items:center;background:${on?'linear-gradient(135deg,#2dd4bf,#818cf8)':'rgba(255,255,255,.06)'};${t?'outline:2px solid #fff;':''}color:#07080c;font-weight:800">${on?'✓':''}</div></div>`;d.setDate(d.getDate()+1)}
+  for(const L of 'MTWTFSS'){const k=ymd(d),on=W.has(k),t=k===today();h+=`<div style="text-align:center;flex:1"><div class="mut mono" style="font-size:10px">${L}</div><div style="margin-top:4px;height:30px;border-radius:10px;display:grid;place-items:center;background:${on?'linear-gradient(135deg,#2dd4bf,#818cf8)':'var(--ov)'};${t?'outline:2px solid #fff;':''}color:#07080c;font-weight:800">${on?'✓':''}</div></div>`;d.setDate(d.getDate()+1)}
   return `<div class="card"><div class="row" style="gap:6px">${h}</div></div>`}
 function saveSteps(){const el=$('#steps');if(el.value!==''&&+el.value>=0){S.steps[today()]=+el.value;save();render()}}
 function addWater(n){S.water[today()]=Math.max(0,(S.water[today()]||0)+n);save();render()}
@@ -103,6 +105,7 @@ function addWater(n){S.water[today()]=Math.max(0,(S.water[today()]||0)+n);save()
 /* ---------- workout ---------- */
 function startKg(n){const e=lastEx(n);if(e){const ws=e.sets.map(s=>+s.w||0);const m=Math.max(...ws);if(m>0){const tx=suggest(n,(PLAN.workouts[Object.keys(PLAN.workouts).find(k=>PLAN.workouts[k].ex.some(x=>x[0]===n))]||{ex:[]}).ex.find(x=>x[0]===n)?.[2]||'10-12');const mm=tx.match(/(?:drop to|Try) ([\d.]+) kg/);return String(mm?+mm[1]:m)}}
   const s=PLAN.start[n]||PLAN.start[Object.keys(S.swaps).find(k=>S.swaps[k]===n)];return s&&s[0]?String(s[0]):''}
+function kgTag(n){const k=startKg(n);return k?k+' kg':PLAN.start[n]&&/Assist/i.test(PLAN.start[n][1])?'assist':'bodyweight'}
 function startTxt(n){const s=PLAN.start[n]||PLAN.start[Object.keys(S.swaps).find(k=>S.swaps[k]===n)];return s?s[1]:''}
 function startWorkout(id){
   const w=PLAN.workouts[id],sess=sessionFor(w);
@@ -167,7 +170,7 @@ function advice(){const t=trend();if(!t)return {msg:'Need 2 weigh-ins at least 5
   if(r<-1.0)return {msg:`Losing ${(-r).toFixed(2)} kg/week - too fast, risks muscle loss. Add 100 kcal.`,d:100};
   return {msg:`Losing ${(-r).toFixed(2)} kg/week - right on track (0.2-1.0). Keep going.`,d:0}}
 function heat(){const W=new Set(S.workouts.map(w=>w.date)),F=new Set(S.food.map(f=>f.date)),d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7)-35);let h='';
-  for(let i=0;i<42;i++){const k=ymd(d),fut=k>today();h+=`<i style="aspect-ratio:1;border-radius:6px;background:${fut?'transparent':W.has(k)?'var(--a)':F.has(k)?'rgba(129,140,248,.45)':'rgba(255,255,255,.06)'};${k===today()?'outline:2px solid #fff;':''}"></i>`;d.setDate(d.getDate()+1)}
+  for(let i=0;i<42;i++){const k=ymd(d),fut=k>today();h+=`<i style="aspect-ratio:1;border-radius:6px;background:${fut?'transparent':W.has(k)?'var(--a)':F.has(k)?'rgba(129,140,248,.45)':'var(--ov)'};${k===today()?'outline:2px solid #fff;':''}"></i>`;d.setDate(d.getDate()+1)}
   return `<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px">${h}</div><div class="mut" style="margin-top:8px"><span style="color:var(--a)">■</span> trained · <span style="color:#818cf8">■</span> logged food · Mon-Sun, last 6 weeks</div>`}
 function viewProgress(){
   const b=S.body.slice().sort((a,c)=>a.date.localeCompare(c.date)),w=b.filter(x=>x.weight),wa=b.filter(x=>x.waist);let chart='',delta='';
@@ -245,11 +248,12 @@ function viewCoach(){
   <div class="card"><div class="eyebrow">training phase</div><div style="font-size:19px;font-weight:800;margin:4px 0">${esc(ph.name)} · ${esc(ph.label)}</div><div class="mut">${esc(ph.why)}</div>
   <div class="row" style="margin-top:10px"><button class="${ph.id===1?'':'sec'}" onclick="setPhase(1)" style="animation:none">Foundation</button><button class="${ph.id===2?'':'sec'}" onclick="setPhase(2)" style="animation:none">Build</button></div>
   <div class="mut" style="margin-top:8px">Switches to Build automatically after 2 weeks. Feeling wrecked? Stay on Foundation longer - that's smart, not weak.</div></div>
+  <details class="card"><summary><b>⚖️ All my weights (kg)</b></summary><div class="mut" style="margin:8px 0">${esc(PLAN.source)} Add 2.5 kg only when every set hits the top reps. Dumbbells are per hand.</div>${[...allEx()].map(n=>`<div class="row" style="padding:5px 0;border-bottom:1px dashed var(--bd)"><span>${esc(n)}</span><b class="mono fix">${kgTag(n)}</b></div>`).join('')}</details>
   <div class="card"><b>Targets</b><div class="mut">${t.kcal} kcal · protein ${t.protein} g · steps ${t.steps} · water ${t.water_l} L · sleep ${t.sleep_h} h</div></div>
   <div class="card"><b>Gym basics</b><ul style="padding-left:18px;margin:6px 0">${PLAN.rules.map(r=>`<li style="margin:5px 0">${esc(r)}</li>`).join('')}</ul></div>
   <div class="card"><b>Dates</b>${S.goals.map((g,i)=>`<div class="row" style="margin:8px 0"><span>${esc(g.name)}</span><input type="date" value="${g.date}" onchange="S.goals[${i}].date=this.value;save()"></div>`).join('')||'<div class="mut">No goals yet</div>'}</div>
   <div class="card"><b>Backup &amp; data</b><div class="row" style="margin-top:8px"><button class="sec" onclick="exportData()" style="animation:none">Export</button><button class="sec" onclick="$('#imp').click()" style="animation:none">Import</button></div><input id="imp" type="file" accept=".json" style="display:none" onchange="importData(this)">
-  <div class="mut mono" style="margin-top:10px">App version v5</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
+  <div class="mut mono" style="margin-top:10px">App version v6</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
 function removeKey(){if(confirm('Remove Gemini key and chat?')){localStorage.removeItem(GK);localStorage.removeItem(GC);S.chat=[];save();render()}}
 function applyKcal(d){S.targets.kcal=Math.max(1700,Math.min(2400,S.targets.kcal+d));save();render()}
 function setPhase(p){S.phase=p;save();render()}

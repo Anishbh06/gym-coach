@@ -73,19 +73,20 @@ const PLAN = {
   ]
 };
 PLAN.start={
-'Leg press':[40,'30-50 kg (ask trainer if plate-loaded)'],
-'Chest press machine':[20,'15-25 kg'],'Lat pulldown':[30,'25-35 kg'],'Seated row machine':[25,'20-30 kg'],
-'Shoulder press machine':[15,'10-20 kg'],'Leg curl':[20,'15-25 kg'],'Leg extension':[20,'15-25 kg'],
+'Leg press':[50,'Pick 50 kg. OK range 40-70 (plate-loaded: count the plates + sled)'],
+'Chest press machine':[25,'Pick 25 kg. OK range 20-35'],'Lat pulldown':[30,'Pick 30 kg. OK range 25-40'],'Seated row machine':[30,'Pick 30 kg. OK range 25-40'],
+'Shoulder press machine':[15,'Pick 15 kg. OK range 10-25'],'Leg curl':[25,'Pick 25 kg. OK range 20-35'],'Leg extension':[25,'Pick 25 kg. OK range 20-35'],
 'Plank (sec)':[0,'Bodyweight - hold 20-30 sec'],'Treadmill incline walk (min)':[0,'Speed 4-5 km/h, incline 5-8%'],
-'Goblet squat to bench':[8,'8-12 kg dumbbell held at chest (or bodyweight first)'],'Glute bridge':[0,'Bodyweight'],'Home glute bridge':[0,'Bodyweight'],
-'Triceps pushdown':[15,'10-20 kg on the cable'],'DB biceps curl':[5,'4-8 kg each hand'],'Hammer curl':[5,'4-8 kg each hand'],
-'DB Romanian deadlift':[8,'6-10 kg each hand'],'Standing calf raise':[0,'Bodyweight, or 20-30 kg on the machine'],
-'Incline DB press':[8,'6-10 kg each hand'],'Assisted pull-up':[40,'ASSIST 35-45 kg (more assist = easier)'],
-'Lateral raise':[3,'2-4 kg each hand - small weights, strict form'],'Chest-supported row':[8,'6-10 kg each hand'],
-'Face pull':[10,'8-15 kg on the cable, rope attachment'],'Hip thrust':[20,'Empty 20 kg bar, or bodyweight first'],
+'Goblet squat to bench':[10,'Pick one 10 kg dumbbell at chest (or bodyweight first). OK range 8-14'],'Glute bridge':[0,'Bodyweight'],'Home glute bridge':[0,'Bodyweight'],
+'Triceps pushdown':[15,'Pick 15 kg. OK range 10-25'],'DB biceps curl':[6,'Pick 6 kg in each hand. OK range 4-8'],'Hammer curl':[6,'Pick 6 kg in each hand. OK range 4-8'],
+'DB Romanian deadlift':[10,'Pick 10 kg in each hand. OK range 8-14'],'Standing calf raise':[0,'Bodyweight first; machine 25-40 kg later'],
+'Incline DB press':[10,'Pick 10 kg in each hand. OK range 8-12'],'Assisted pull-up':[40,'ASSIST 40 kg (more assist = easier). OK range 30-50'],
+'Lateral raise':[4,'Pick 4 kg in each hand (2-4 only) - strict form'],'Chest-supported row':[10,'Pick 10 kg in each hand. OK range 8-12'],
+'Face pull':[10,'Pick 10 kg rope on the cable. OK range 8-15'],'Hip thrust':[20,'Empty 20 kg bar. OK range bodyweight-40'],
 'Walking lunge':[0,'Bodyweight first, then 4-6 kg each hand'],'Back extension':[0,'Bodyweight'],
 'Push-ups (knees ok)':[0,'Bodyweight'],'Bodyweight squat to chair':[0,'Bodyweight'],'Reverse lunge':[0,'Bodyweight'],'Table row':[0,'Bodyweight']
 };
+PLAN.source='Starting weights come from beginner strength standards: a male beginner 1RM is ~1.0x bodyweight on leg press and ~0.5x on lat pulldown; 10-12 rep working weight is ~60-70% of that. Gym stacks differ, so treat as a starting point and use Find your weight.';
 PLAN.findWeight=['Pick a light weight and do 12 slow reps.','Ask: could I have done 3-4 more? YES = right weight. Could do 6+ more = add 1 plate/2.5 kg and retry next set. Struggled by rep 8 = go lighter.','Write what you used. Week 1 is for learning the movement - light is correct, not weak. Add weight only when every set hits the top reps.'];
 PLAN.warmup=['5 min easy walk on the treadmill','Arm circles x10 each way, hip circles x10','1 very light practice set of your first exercise (12 reps)'];
 PLAN.cooldown=['2-3 min slow walk','Stretch chest, quads and hamstrings 20-30 sec each','Drink water, eat protein within 1-2 hours'];
