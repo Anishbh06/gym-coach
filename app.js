@@ -137,12 +137,22 @@ function viewFood(){
   <div style="text-align:center">${ring(t.p/T.protein,112,10,'g',t.p,'of '+T.protein+' g')}<div class="mut" style="margin-top:6px">PROTEIN</div></div>
   <div style="text-align:center">${ring(t.kcal/T.kcal,112,10,t.kcal>T.kcal?'#fb923c':'g',t.kcal,'of '+T.kcal)}<div class="mut" style="margin-top:6px">CALORIES</div></div></div>
   <div style="margin-top:12px;font-weight:600">${tip}</div></div>
-  <div class="card"><div class="eyebrow">what to eat now · ${slot}</div><ul style="padding-left:18px;margin:8px 0 0">${PLAN.meals[slot].map(x=>`<li style="margin:6px 0">${esc(x)}</li>`).join('')}</ul></div>
+  ${dietCard(slot)}
   <h3>Eaten today</h3><div class="card">${f.map(x=>`<div class="row" style="padding:6px 0"><span>${esc(x.name)}<br><span class="mut">${x.kcal} kcal · ${x.p} g protein</span></span><button class="sm sec fix" onclick="delFood(${S.food.indexOf(x)})">✕</button></div>`).join('')||'<div class="mut">Nothing logged yet - tap a food below.</div>'}</div>
   <h3>Quick add</h3><div class="chips">${PLAN.foods.map((x,i)=>`<button onclick="addFood(${i})">${esc(x[0])} <span class="mut">${x[2]}g</span></button>`).join('')}</div>
   <h3>Custom</h3><div class="card"><input id="fn" placeholder="What did you eat?"><div class="row" style="margin-top:8px"><input id="fk" type="number" inputmode="numeric" placeholder="kcal"><input id="fp" type="number" inputmode="numeric" placeholder="protein g"></div>
   <button class="full" style="margin-top:10px" onclick="addCustom()">Add</button></div><div class="mut">Numbers are rough estimates - close is good enough.</div>`;
 }
+let dietDay=null;
+const TAGS={P:'🥣 You prep · 2 min',M:'👩 Ask mom',O:'🍽 Order / buy'};
+function dietCard(slot){const days=PLAN.diet,td=(new Date().getDay()+6)%7,di=dietDay===null?td:dietDay,D=days[di],tk=D.m.reduce((x,m)=>x+m[1],0),tp=D.m.reduce((x,m)=>x+m[2],0),names=['Breakfast','Lunch','Snack','Dinner'];
+  return `<div class="eyebrow" style="margin-top:18px">// daily meal plan</div><h3 style="margin-top:4px">What to eat</h3>
+  <div class="row" style="gap:6px;margin-bottom:10px">${days.map((x,i)=>`<button class="${i===di?'':'sec'} sm" style="flex:1;padding:0;min-height:38px;animation:none" onclick="dietDay=${i};render()">${x.d}${i===td?'•':''}</button>`).join('')}</div>
+  ${D.m.map((m,i)=>`<div class="card" style="margin:8px 0;${names[i].toLowerCase()===slot&&di===td?'border-color:var(--a)':''}"><div class="row" style="align-items:flex-start"><div><div class="eyebrow">${names[i]} · ${TAGS[m[3]]}</div><div style="margin:4px 0;font-weight:600">${esc(m[0])}</div><div class="mut mono">${m[1]} kcal · ${m[2]} g protein</div></div><button class="sm sec fix" onclick="logPlan(${di},${i})">+ Ate it</button></div></div>`).join('')}
+  <div class="mut" style="margin:6px 0">Day total ≈ ${tk} kcal · ${tp} g protein. Estimates - eat a bit less rice/roti if you feel stuffed.</div>
+  <details class="card"><summary><b>🛒 Weekly shopping list</b></summary><ul style="padding-left:18px;margin:8px 0 0">${PLAN.shop.map(x=>`<li style="margin:5px 0">${esc(x)}</li>`).join('')}</ul></details>
+  <details class="card"><summary><b>🔁 Swap ideas for ${slot}</b></summary><ul style="padding-left:18px;margin:8px 0 0">${PLAN.meals[slot].map(x=>`<li style="margin:5px 0">${esc(x)}</li>`).join('')}</ul></details>`}
+function logPlan(d,i){const m=PLAN.diet[d].m[i];S.food.push({date:today(),name:m[0].slice(0,60),kcal:m[1],p:m[2]});save();render();toast('Logged ✓')}
 function addFood(i){const x=PLAN.foods[i];S.food.push({date:today(),name:x[0],kcal:x[1],p:x[2]});save();render()}
 function addCustom(){const n=$('#fn').value.trim(),k=+$('#fk').value,p=+$('#fp').value||0;if(!n||$('#fk').value===''||!(k>=0))return;S.food.push({date:today(),name:n,kcal:k,p});save();render()}
 function delFood(i){S.food.splice(i,1);save();render()}
@@ -239,7 +249,7 @@ function viewCoach(){
   <div class="card"><b>Gym basics</b><ul style="padding-left:18px;margin:6px 0">${PLAN.rules.map(r=>`<li style="margin:5px 0">${esc(r)}</li>`).join('')}</ul></div>
   <div class="card"><b>Dates</b>${S.goals.map((g,i)=>`<div class="row" style="margin:8px 0"><span>${esc(g.name)}</span><input type="date" value="${g.date}" onchange="S.goals[${i}].date=this.value;save()"></div>`).join('')||'<div class="mut">No goals yet</div>'}</div>
   <div class="card"><b>Backup &amp; data</b><div class="row" style="margin-top:8px"><button class="sec" onclick="exportData()" style="animation:none">Export</button><button class="sec" onclick="$('#imp').click()" style="animation:none">Import</button></div><input id="imp" type="file" accept=".json" style="display:none" onchange="importData(this)">
-  ${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
+  <div class="mut mono" style="margin-top:10px">App version v5</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
 function removeKey(){if(confirm('Remove Gemini key and chat?')){localStorage.removeItem(GK);localStorage.removeItem(GC);S.chat=[];save();render()}}
 function applyKcal(d){S.targets.kcal=Math.max(1700,Math.min(2400,S.targets.kcal+d));save();render()}
 function setPhase(p){S.phase=p;save();render()}

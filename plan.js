@@ -90,3 +90,14 @@ PLAN.findWeight=['Pick a light weight and do 12 slow reps.','Ask: could I have d
 PLAN.warmup=['5 min easy walk on the treadmill','Arm circles x10 each way, hip circles x10','1 very light practice set of your first exercise (12 reps)'];
 PLAN.cooldown=['2-3 min slow walk','Stretch chest, quads and hamstrings 20-30 sec each','Drink water, eat protein within 1-2 hours'];
 PLAN.day1=['Arrive 10 min early and ask the trainer to show you each machine once - it is free and normal.','Sets = rounds, reps = lifts per round. 2x10-12 means 10-12 lifts, rest 60-90 sec, repeat once.','Lift for 1-2 sec, lower for 2-3 sec. Never jerk the weight. Breathe out on the effort.','Stop a set if you feel sharp pain, dizziness or chest pain. Dull muscle ache the next 1-2 days is normal.','You should finish feeling you could do 3-4 more reps. If wrecked, you went too heavy.'];
+// tag: P = you prepare (2 min, no cooking), M = ask mom, O = order / buy outside
+PLAN.diet=[
+ {d:'Mon',m:[['Oats 40 g + 250 ml milk + 1 whey scoop + banana (microwave 2 min)',500,37,'P'],["Mom's lunch: dal + 2 roti + sabzi + curd. ASK: add 2 boiled eggs",640,32,'M'],['Roasted chana 40 g + 1 cup curd',250,14,'P'],['Tandoori / grilled chicken 150 g + 2 roti + salad',560,50,'O']]},
+ {d:'Tue',m:[['3 boiled eggs + banana + 250 ml milk',440,28,'P'],["Mom's lunch + 100 g paneer or 2 eggs on the side",640,32,'M'],['Whey scoop in water + 1 banana',210,25,'P'],['Chicken curry bowl + 2 roti + salad',620,40,'O']]},
+ {d:'Wed',m:[['1 cup curd + 2 boiled eggs + sprouts bowl',420,30,'P'],['Outside: chicken / egg thali, skip extra rice and fried items',650,38,'O'],['Whey scoop in water + 1 fruit',210,25,'P'],['Fish curry + 1 cup rice + salad',560,35,'O']]},
+ {d:'Thu',m:[['Oats 40 g + milk + 1 whey scoop + banana',500,37,'P'],["Mom's lunch: rice + dal/sabzi + curd. ASK: 2 boiled eggs",630,30,'M'],['Whey scoop + banana',210,25,'P'],['Chicken curry bowl + 2 roti + salad',620,40,'O']]},
+ {d:'Fri',m:[['Idli x3 + sambar + 2 boiled eggs',480,24,'O'],["Mom's lunch + curd. ASK: add chicken / egg",630,30,'M'],['Whey scoop + banana',210,25,'P'],['Tandoori chicken 150 g + 2 roti + salad',560,50,'O']]},
+ {d:'Sat',m:[['3 boiled eggs + toast x2 + milk',520,30,'P'],['Chicken roll (egg-less, light mayo) or chicken rice bowl',600,38,'O'],['Whey scoop + banana',210,25,'P'],['Egg curry (3 eggs) + 2 roti',600,28,'O']]},
+ {d:'Sun',m:[['Curd + 2 boiled eggs + fruit bowl',400,22,'P'],["Home lunch: chicken or fish curry + 1 cup rice + dal",750,42,'M'],['Whey scoop + banana',210,25,'P'],['Chicken tikka / grilled chicken 150 g + 2 roti + salad',560,50,'O']]}
+];
+PLAN.shop=['Eggs - 2 dozen (boiled in batches, or ask mom to boil 6 on Sunday)','Milk - toned, 250 ml/day','Curd - 1 cup/day','Oats - 1 packet','Whey protein - 1 tub (24 g/scoop)','Bananas + 1 other fruit','Peanuts, roasted chana (ready packs)','Sprouts packet, paneer 200 g','Bread / roti-ready: whole wheat toast'];
