@@ -314,7 +314,8 @@ function saveBody(){const w=+$('#bw').value,a=+$('#bwa').value;if(!w&&!a)return;
   const e=S.body.find(x=>x.date===today());if(e){if(w)e.weight=w;if(a)e.waist=a}else S.body.push({date:today(),weight:w||null,waist:a||null});save();render()}
 
 /* ---------- chat (Gemini, free tier, user's own key) ---------- */
-const MODELS=['gemini-3.8-flash','gemini-3.6-flash','gemini-3.5-flash-lite'];
+/* fastest first: 3.6 Flash + 3.5 Flash-Lite support 'minimal' (near-off) thinking; 3.8 Flash only 'low' (Gemini API thinking docs) */
+const MODELS=['gemini-3.6-flash','gemini-3.5-flash-lite','gemini-3.8-flash'],THINK={'gemini-3.6-flash':'minimal','gemini-3.5-flash-lite':'minimal','gemini-3.8-flash':'low'};
 const CHIPS=['I missed the gym today','Rate my food today','My weight is stuck','I feel very tired','Swap an exercise I dislike','What should I eat now?'];
 function chatSetup(){return `<div class="eyebrow">// coach chat</div><h2>Set up your coach</h2>
   <div class="card"><b>Free Gemini coach</b><div class="mut" style="margin:6px 0">1. Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" style="color:var(--a)">aistudio.google.com/apikey</a> and create a free key (Google login).<br>2. Paste it below. It stays on this phone only.</div>
@@ -323,7 +324,7 @@ function chatSetup(){return `<div class="eyebrow">// coach chat</div><h2>Set up 
   <button class="full" onclick="saveKey()">Save &amp; start chatting</button></div>`}
 function saveKey(){const k=$('#gk').value.trim();if(k.length<20||!$('#gc').checked){alert('Paste a valid key and tick the box');return}localStorage.setItem(GK,k);localStorage.setItem(GC,'1');render()}
 function fmt(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^[-*] /gm,'• ').replace(/\n/g,'<br>')}
-function msgHtml(m,i){if(m.live)return `<div class="msg m${m.t?'':' dots'}" id="live">${m.t?fmt(m.t):'<span></span><span></span><span></span>'}</div>`;return `<div class="msg ${m.r}">${fmt(m.t)}${m.act&&!m.applied?`<div style="margin-top:8px"><button class="sm" onclick="applyAct(${i})">Apply: ${esc(actText(m.act))}</button></div>`:''}${m.applied?'<div class="mut" style="margin-top:6px">✓ applied</div>':''}</div>`}
+function msgHtml(m,i){if(m.live)return `<div class="msg m${m.t?'':' dots'}" id="live">${m.t?fmt(m.t):'<span></span><span></span><span></span> <small class="mut" id="secs"></small>'}</div>`;return `<div class="msg ${m.r}">${fmt(m.t)}${m.act&&!m.applied?`<div style="margin-top:8px"><button class="sm" onclick="applyAct(${i})">Apply: ${esc(actText(m.act))}</button></div>`:''}${m.applied?'<div class="mut" style="margin-top:6px">✓ applied</div>':''}</div>`}
 function viewChat(){
   if(!localStorage.getItem(GK)||!localStorage.getItem(GC))return chatSetup();
   return `<div class="eyebrow">// coach</div><h2>Ask your coach</h2><div class="msgs">${S.chat.map(msgHtml).join('')||'<div class="mut">Ask anything - missed a day, sore, tired, food outside, swap an exercise. I know your plan and recent logs.</div>'}${busy&&!(S.chat.length&&S.chat[S.chat.length-1].live)?'<div class="msg m dots"><span></span><span></span><span></span></div>':''}</div>
@@ -340,10 +341,10 @@ Current data (JSON): ${JSON.stringify(summary())}`}
 function callGemini(onText){return gemStream(coachSystem(),S.chat.filter(m=>!m.live&&!/^⚠️/.test(m.t)).slice(-10).map(m=>({role:m.r==='u'?'user':'model',parts:[{text:m.t}]})),{maxOutputTokens:1024},onText)}
 async function gem(sys,contents,cfg,ms=60000){
   const key=localStorage.getItem(GK);
-  const mk=t=>JSON.stringify({system_instruction:{parts:[{text:sys}]},contents,generationConfig:t?{...cfg,thinkingConfig:{thinkingLevel:'low'}}:cfg});let last='',think=localStorage.getItem('gymcoach.nothink')!=='1';
+  const mk=(t,m)=>JSON.stringify({system_instruction:{parts:[{text:sys}]},contents,generationConfig:t?{...cfg,thinkingConfig:{thinkingLevel:THINK[m]||'low'}}:cfg});let last='',think=localStorage.getItem('gymcoach.nothink')!=='1';
   for(const m of MODELS){
-    let r;try{r=await tfetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:mk(think)},ms)}catch(e){if(e.message==='timeout'){last='Gemini took too long - try again.';continue}throw e}
-    if(r.status===400&&think){const tx=await r.text();if(!/API_KEY|api key/i.test(tx)){think=false;localStorage.setItem('gymcoach.nothink','1');try{r=await tfetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:mk(false)},ms)}catch(e){if(e.message==='timeout'){last='Gemini took too long - try again.';continue}throw e}}else r={status:400}}
+    let r;try{r=await tfetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:mk(think,m)},ms)}catch(e){if(e.message==='timeout'){last='Gemini took too long - try again.';continue}throw e}
+    if(r.status===400&&think){const tx=await r.text();if(!/API_KEY|api key/i.test(tx)){think=false;localStorage.setItem('gymcoach.nothink','1');try{r=await tfetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:mk(false,m)},ms)}catch(e){if(e.message==='timeout'){last='Gemini took too long - try again.';continue}throw e}}else r={status:400}}
     if(r.status===400||r.status===403){throw new Error('Gemini rejected the key. Remove it in the Review tab and paste again.')}
     if(r.ok){const j=await r.json(),t=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(p=>p.text||'').join('').trim();if(t)return t;last='Empty reply';continue}
     last=r.status===429?'Free limit reached for now - try again in a few minutes.':'Model unavailable ('+r.status+')'}
@@ -351,10 +352,10 @@ async function gem(sys,contents,cfg,ms=60000){
 /* streaming: text shows as it arrives; idle timeout (not total); one auto-retry on a dropped connection */
 async function gemStream(sys,contents,cfg,onText){
   const key=localStorage.getItem(GK);let last='',think=localStorage.getItem('gymcoach.nothink')!=='1';
-  const mk=t=>JSON.stringify({system_instruction:{parts:[{text:sys}]},contents,generationConfig:t?{...cfg,thinkingConfig:{thinkingLevel:'low'}}:cfg});
+  const mk=(t,m)=>JSON.stringify({system_instruction:{parts:[{text:sys}]},contents,generationConfig:t?{...cfg,thinkingConfig:{thinkingLevel:THINK[m]||'low'}}:cfg});
   for(const m of MODELS){for(let attempt=0;attempt<3;attempt++){
-    const c=new AbortController();let timer=setTimeout(()=>c.abort(),25000),acc='';const kick=ms=>{clearTimeout(timer);timer=setTimeout(()=>c.abort(),ms)};
-    try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:mk(think),signal:c.signal});
+    const c=new AbortController();let timer=setTimeout(()=>c.abort(),12000),acc='';const kick=ms=>{clearTimeout(timer);timer=setTimeout(()=>c.abort(),ms)};
+    try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:mk(think,m),signal:c.signal});
       if(r.status===400){const tx=await r.text();clearTimeout(timer);if(think&&!/API_KEY|api key/i.test(tx)){think=false;localStorage.setItem('gymcoach.nothink','1');continue}throw new Error('Gemini rejected the key. Remove it in the Review tab and paste again.')}
       if(r.status===403){clearTimeout(timer);throw new Error('Gemini rejected the key. Remove it in the Review tab and paste again.')}
       if(!r.ok||!r.body){clearTimeout(timer);last=r.status===429?'Free limit reached for now - try again in a few minutes.':'Model unavailable ('+r.status+')';break}
@@ -371,11 +372,12 @@ async function gemStream(sys,contents,cfg,onText){
 async function sendChat(e){
   if(e)e.preventDefault();const el=$('#ci'),t=el.value.trim();if(!t||busy)return false;
   S.chat.push({r:'u',t});S.chat=S.chat.slice(-40);busy=true;save();const live={r:'m',t:'',live:true};S.chat.push(live);render();window.scrollTo(0,document.body.scrollHeight);
+  const t0=Date.now(),tick=setInterval(()=>{const e=document.getElementById('secs');if(e)e.textContent=Math.round((Date.now()-t0)/1000)+'s'},1000);
   const show=x=>{live.t=x.replace(/ACTION:[\s\S]*$/,'').trim();const el=document.getElementById('live');if(el){el.classList.remove('dots');el.innerHTML=fmt(live.t)}};
   try{let a=await callGemini(show),act=null;const m=a.match(/ACTION:\s*(\{.*\})\s*$/m);
     if(m){try{act=JSON.parse(m[1]);a=a.replace(m[0],'').trim()}catch(x){}}
     Object.assign(live,{t:a,act:act&&validAct(act)?act:null})}catch(err){live.t='⚠️ '+err.message}
-  delete live.live;
+  clearInterval(tick);delete live.live;
   busy=false;save();render();window.scrollTo(0,document.body.scrollHeight);return false}
 const LIM={kcal:[1500,2800],protein:[80,220],steps:[3000,20000],water_l:[1,6],sleep_h:[5,10]};
 const allEx=()=>new Set(Object.values(PLAN.workouts).flatMap(w=>w.ex.map(e=>e[0])));
@@ -399,7 +401,7 @@ function viewCoach(){
   <div class="card"><b>Dates</b>${S.goals.map((g,i)=>`<div class="row" style="margin:8px 0"><span>${esc(g.name)}</span><input type="date" value="${g.date}" onchange="S.goals[${i}].date=this.value;save()"></div>`).join('')||'<div class="mut">No goals yet</div>'}</div>
   <div class="card"><b>Backup &amp; data</b><div class="mut">Last backup: ${localStorage.getItem(BK)||'never'}. Back up weekly - data lives only in this browser.</div><div class="row" style="margin-top:8px"><button class="sec" onclick="exportData()" style="animation:none">Export</button><button class="sec" onclick="$('#imp').click()" style="animation:none">Import</button></div><input id="imp" type="file" accept=".json" style="display:none" onchange="importData(this)">
   </div><div class="card"><b>Restaurant lookup (optional)</b><div class="mut" style="margin:6px 0">Free key from <a href="https://www.firecrawl.dev/app/api-keys" target="_blank" rel="noopener" style="color:var(--a)">firecrawl.dev</a> - used only when you type where a meal is from. Stays on this phone.</div>${localStorage.getItem(FK)?'<div class="row"><span class="mut">Key saved ✓</span><button class="sec sm fix" style="animation:none" onclick="removeFk()">Remove</button></div>':'<input id="fki" type="password" placeholder="fc-..." autocomplete="off"><button class="sec" style="margin-top:8px;animation:none" onclick="saveFk()">Save key</button>'}
-  <div class="mut mono" style="margin-top:10px">App version v10.2</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
+  <div class="mut mono" style="margin-top:10px">App version v10.3</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
 function removeKey(){if(confirm('Remove Gemini key and chat?')){localStorage.removeItem(GK);localStorage.removeItem(GC);S.chat=[];save();render()}}
 function applyKcal(d){S.targets.kcal=Math.max(1700,Math.min(2400,S.targets.kcal+d));save();render()}
 function setPhase(p){S.phase=p;save();render()}
