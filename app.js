@@ -9,7 +9,7 @@ function cycleTheme(){const o=['auto','dark','light'],c=localStorage.getItem('gy
 theme();let S=load(),tab='today',draft=null,busy=false,rid=0;
 function load(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
   if(!s||s.v!==1)s={v:1,profile:null,targets:{...PLAN.targets},goals:[],workouts:[],food:[],body:[],steps:{}};return fix(s)}
-function fix(s){s.water=s.water||{};s.pantry=s.pantry||[];s.budget=s.budget||200;s.area=s.area||'Kathriguppe, Bangalore';s.nope=s.nope&&s.nope.date===today()?s.nope:{date:today(),l:[]};s.energy=s.energy||{};s.swaps=s.swaps||{};s.chat=s.chat||[];s.phase=s.phase||null;
+function fix(s){s.water=s.water||{};s.pantry=s.pantry||[];s.budget=s.budget||200;s.area=s.area||'Kathriguppe, Bangalore';s.nope=s.nope&&s.nope.date===today()?s.nope:{date:today(),l:[]};s.energy=s.energy||{};s.swaps=s.swaps||{};s.chat=(s.chat||[]).filter(m=>!m.live);s.phase=s.phase||null;
   s.targets={...PLAN.targets,...(s.targets||{})};s.workouts=(s.workouts||[]).filter(w=>w&&Array.isArray(w.ex));return s}
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 const daysTo=d=>Math.ceil((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);
@@ -323,10 +323,10 @@ function chatSetup(){return `<div class="eyebrow">// coach chat</div><h2>Set up 
   <button class="full" onclick="saveKey()">Save &amp; start chatting</button></div>`}
 function saveKey(){const k=$('#gk').value.trim();if(k.length<20||!$('#gc').checked){alert('Paste a valid key and tick the box');return}localStorage.setItem(GK,k);localStorage.setItem(GC,'1');render()}
 function fmt(t){return esc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/^[-*] /gm,'• ').replace(/\n/g,'<br>')}
-function msgHtml(m,i){return `<div class="msg ${m.r}">${fmt(m.t)}${m.act&&!m.applied?`<div style="margin-top:8px"><button class="sm" onclick="applyAct(${i})">Apply: ${esc(actText(m.act))}</button></div>`:''}${m.applied?'<div class="mut" style="margin-top:6px">✓ applied</div>':''}</div>`}
+function msgHtml(m,i){if(m.live)return `<div class="msg m${m.t?'':' dots'}" id="live">${m.t?fmt(m.t):'<span></span><span></span><span></span>'}</div>`;return `<div class="msg ${m.r}">${fmt(m.t)}${m.act&&!m.applied?`<div style="margin-top:8px"><button class="sm" onclick="applyAct(${i})">Apply: ${esc(actText(m.act))}</button></div>`:''}${m.applied?'<div class="mut" style="margin-top:6px">✓ applied</div>':''}</div>`}
 function viewChat(){
   if(!localStorage.getItem(GK)||!localStorage.getItem(GC))return chatSetup();
-  return `<div class="eyebrow">// coach</div><h2>Ask your coach</h2><div class="msgs">${S.chat.map(msgHtml).join('')||'<div class="mut">Ask anything - missed a day, sore, tired, food outside, swap an exercise. I know your plan and recent logs.</div>'}${busy?'<div class="msg m dots"><span></span><span></span><span></span></div>':''}</div>
+  return `<div class="eyebrow">// coach</div><h2>Ask your coach</h2><div class="msgs">${S.chat.map(msgHtml).join('')||'<div class="mut">Ask anything - missed a day, sore, tired, food outside, swap an exercise. I know your plan and recent logs.</div>'}${busy&&!(S.chat.length&&S.chat[S.chat.length-1].live)?'<div class="msg m dots"><span></span><span></span><span></span></div>':''}</div>
   <div class="chips">${CHIPS.map(c=>`<button onclick="quick(this.textContent)">${c}</button>`).join('')}</div><div style="height:96px"></div>
   <div class="composer"><form onsubmit="return sendChat(event)"><input id="ci" placeholder="Message your coach..." autocomplete="off"><button class="fix" style="min-width:54px">➤</button></form></div>`}
 function quick(t){$('#ci').value=t;sendChat()}
@@ -337,7 +337,7 @@ function coachSystem(){const names=[...allEx()];
   return `You are a personal gym and nutrition coach for ONE user: a 24-year-old man in India, restarting training after a long break, so he fatigues easily. He is non-veg, does not cook (breakfast is OK, lunch is what his mom packs, other meals are often outside food). Goals: lose fat and build muscle, noticeable change for the date in goals, lean by May. Plan: ${curPhase().name} phase. Follow current evidence-based guidance (protein ~1.6-2.2 g/kg, ~500 kcal deficit, 0.5-1% bodyweight loss per week, progressive overload, RPE). Use time_now: never say 'this morning' in the evening; if he wants to skip a meal after a heavy one, that is fine for fat loss (meal timing matters little; daily totals do) - but if protein is still short, suggest a small protein-only option (whey, eggs, curd). Be honest, practical and brief (under 100 words, plain words, short bullets). If he missed a session or is tired, reduce volume, never shame. Never diagnose; for chest pain, dizziness or sharp pain tell him to stop and see a doctor.
 If you want the app to change something, end your reply with ONE line exactly like: ACTION: {"kcal":1800} . Allowed keys: kcal, protein, steps, water_l, sleep_h, and swap:{"from":"<exact exercise name>","to":"<new exercise>"}. Exercise names in the plan: ${names.join('; ')}. Only add ACTION when he asks for a change or you clearly recommend one, and explain why in the reply.
 Current data (JSON): ${JSON.stringify(summary())}`}
-function callGemini(){return gem(coachSystem(),S.chat.slice(-10).map(m=>({role:m.r==='u'?'user':'model',parts:[{text:m.t}]})),{maxOutputTokens:1024},25000)}
+function callGemini(onText){return gemStream(coachSystem(),S.chat.filter(m=>!m.live&&!/^⚠️/.test(m.t)).slice(-10).map(m=>({role:m.r==='u'?'user':'model',parts:[{text:m.t}]})),{maxOutputTokens:1024},onText)}
 async function gem(sys,contents,cfg,ms=60000){
   const key=localStorage.getItem(GK);
   const mk=t=>JSON.stringify({system_instruction:{parts:[{text:sys}]},contents,generationConfig:t?{...cfg,thinkingConfig:{thinkingLevel:'low'}}:cfg});let last='',think=localStorage.getItem('gymcoach.nothink')!=='1';
@@ -348,12 +348,34 @@ async function gem(sys,contents,cfg,ms=60000){
     if(r.ok){const j=await r.json(),t=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(p=>p.text||'').join('').trim();if(t)return t;last='Empty reply';continue}
     last=r.status===429?'Free limit reached for now - try again in a few minutes.':'Model unavailable ('+r.status+')'}
   throw new Error(last||'Gemini unavailable')}
+/* streaming: text shows as it arrives; idle timeout (not total); one auto-retry on a dropped connection */
+async function gemStream(sys,contents,cfg,onText){
+  const key=localStorage.getItem(GK);let last='',think=localStorage.getItem('gymcoach.nothink')!=='1';
+  const mk=t=>JSON.stringify({system_instruction:{parts:[{text:sys}]},contents,generationConfig:t?{...cfg,thinkingConfig:{thinkingLevel:'low'}}:cfg});
+  for(const m of MODELS){for(let attempt=0;attempt<3;attempt++){
+    const c=new AbortController();let timer=setTimeout(()=>c.abort(),25000),acc='';const kick=ms=>{clearTimeout(timer);timer=setTimeout(()=>c.abort(),ms)};
+    try{const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':streamGenerateContent?alt=sse',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body:mk(think),signal:c.signal});
+      if(r.status===400){const tx=await r.text();clearTimeout(timer);if(think&&!/API_KEY|api key/i.test(tx)){think=false;localStorage.setItem('gymcoach.nothink','1');continue}throw new Error('Gemini rejected the key. Remove it in the Review tab and paste again.')}
+      if(r.status===403){clearTimeout(timer);throw new Error('Gemini rejected the key. Remove it in the Review tab and paste again.')}
+      if(!r.ok||!r.body){clearTimeout(timer);last=r.status===429?'Free limit reached for now - try again in a few minutes.':'Model unavailable ('+r.status+')';break}
+      const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+      for(;;){const {done,value}=await rd.read();if(done)break;kick(20000);buf+=dec.decode(value,{stream:true});let i;
+        while((i=buf.indexOf('\n'))>=0){const line=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!line.startsWith('data:'))continue;
+          try{const j=JSON.parse(line.slice(5));const t=(j.candidates&&j.candidates[0]&&j.candidates[0].content&&j.candidates[0].content.parts||[]).map(p=>p.thought?'':p.text||'').join('');if(t){acc+=t;onText&&onText(acc)}}catch(x){}}}
+      clearTimeout(timer);if(acc.trim())return acc.trim();last='Empty reply';break}
+    catch(e){clearTimeout(timer);if(e.message&&e.message.startsWith('Gemini rejected'))throw e;
+      if(acc.trim())return acc.trim()+'\n\n(cut off - connection dropped)';
+      last=e.name==='AbortError'?'Gemini took too long - try again.':'Connection dropped - check internet and try again.';
+      if(e.name!=='AbortError'){if(attempt<2){await new Promise(z=>setTimeout(z,1500));continue}throw new Error(last)}break}}}
+  throw new Error(last||'Gemini unavailable')}
 async function sendChat(e){
   if(e)e.preventDefault();const el=$('#ci'),t=el.value.trim();if(!t||busy)return false;
-  S.chat.push({r:'u',t});S.chat=S.chat.slice(-40);busy=true;save();render();
-  try{let a=await callGemini(),act=null;const m=a.match(/ACTION:\s*(\{.*\})\s*$/m);
+  S.chat.push({r:'u',t});S.chat=S.chat.slice(-40);busy=true;save();const live={r:'m',t:'',live:true};S.chat.push(live);render();window.scrollTo(0,document.body.scrollHeight);
+  const show=x=>{live.t=x.replace(/ACTION:[\s\S]*$/,'').trim();const el=document.getElementById('live');if(el){el.classList.remove('dots');el.innerHTML=fmt(live.t)}};
+  try{let a=await callGemini(show),act=null;const m=a.match(/ACTION:\s*(\{.*\})\s*$/m);
     if(m){try{act=JSON.parse(m[1]);a=a.replace(m[0],'').trim()}catch(x){}}
-    S.chat.push({r:'m',t:a,act:act&&validAct(act)?act:null})}catch(err){S.chat.push({r:'m',t:'⚠️ '+err.message})}
+    Object.assign(live,{t:a,act:act&&validAct(act)?act:null})}catch(err){live.t='⚠️ '+err.message}
+  delete live.live;
   busy=false;save();render();window.scrollTo(0,document.body.scrollHeight);return false}
 const LIM={kcal:[1500,2800],protein:[80,220],steps:[3000,20000],water_l:[1,6],sleep_h:[5,10]};
 const allEx=()=>new Set(Object.values(PLAN.workouts).flatMap(w=>w.ex.map(e=>e[0])));
@@ -377,7 +399,7 @@ function viewCoach(){
   <div class="card"><b>Dates</b>${S.goals.map((g,i)=>`<div class="row" style="margin:8px 0"><span>${esc(g.name)}</span><input type="date" value="${g.date}" onchange="S.goals[${i}].date=this.value;save()"></div>`).join('')||'<div class="mut">No goals yet</div>'}</div>
   <div class="card"><b>Backup &amp; data</b><div class="mut">Last backup: ${localStorage.getItem(BK)||'never'}. Back up weekly - data lives only in this browser.</div><div class="row" style="margin-top:8px"><button class="sec" onclick="exportData()" style="animation:none">Export</button><button class="sec" onclick="$('#imp').click()" style="animation:none">Import</button></div><input id="imp" type="file" accept=".json" style="display:none" onchange="importData(this)">
   </div><div class="card"><b>Restaurant lookup (optional)</b><div class="mut" style="margin:6px 0">Free key from <a href="https://www.firecrawl.dev/app/api-keys" target="_blank" rel="noopener" style="color:var(--a)">firecrawl.dev</a> - used only when you type where a meal is from. Stays on this phone.</div>${localStorage.getItem(FK)?'<div class="row"><span class="mut">Key saved ✓</span><button class="sec sm fix" style="animation:none" onclick="removeFk()">Remove</button></div>':'<input id="fki" type="password" placeholder="fc-..." autocomplete="off"><button class="sec" style="margin-top:8px;animation:none" onclick="saveFk()">Save key</button>'}
-  <div class="mut mono" style="margin-top:10px">App version v10.1</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
+  <div class="mut mono" style="margin-top:10px">App version v10.2</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
 function removeKey(){if(confirm('Remove Gemini key and chat?')){localStorage.removeItem(GK);localStorage.removeItem(GC);S.chat=[];save();render()}}
 function applyKcal(d){S.targets.kcal=Math.max(1700,Math.min(2400,S.targets.kcal+d));save();render()}
 function setPhase(p){S.phase=p;save();render()}
