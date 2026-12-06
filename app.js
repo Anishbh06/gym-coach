@@ -1,5 +1,5 @@
 'use strict';
-const KEY='gymcoach.v1',GK='gymcoach.gkey',GC='gymcoach.gconsent';
+const KEY='gymcoach.v1',GK='gymcoach.gkey',GC='gymcoach.gconsent',FK='gymcoach.fkey';
 const $=s=>document.querySelector(s);
 const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const today=()=>ymd(new Date());
@@ -152,10 +152,49 @@ function viewFood(){
   <div style="margin-top:12px;font-weight:600">${tip}</div></div>
   ${dietCard(slot)}
   <h3>Eaten today</h3><div class="card">${f.map(x=>`<div class="row" style="padding:6px 0"><span>${esc(x.name)}<br><span class="mut">${x.kcal} kcal · ${x.p} g protein</span></span><button class="sm sec fix" onclick="delFood(${S.food.indexOf(x)})">✕</button></div>`).join('')||'<div class="mut">Nothing logged yet - tap a food below.</div>'}</div>
+  ${mealCard()}
   <h3>Quick add</h3>${(()=>{const c=(x,i)=>`<button onclick="addFood(${i})">${esc(x[0])} <span class="mut">${x[2]}g</span></button>`,A=PLAN.foods.map(c);return `<div class="chips">${A.slice(0,8).join('')}</div>${A.length>8?`<details style="margin-top:10px"><summary class="mut">More foods (${A.length-8}) ▾</summary><div class="chips" style="margin-top:8px">${A.slice(8).join('')}</div></details>`:''}`})()}
   <h3>Custom</h3><div class="card"><input id="fn" placeholder="What did you eat?"><div class="row" style="margin-top:8px"><input id="fk" type="number" inputmode="numeric" placeholder="kcal"><input id="fp" type="number" inputmode="numeric" placeholder="protein g"></div>
   <button class="full" style="margin-top:10px" onclick="addCustom()">Add</button></div><div class="mut">Numbers are rough estimates - close is good enough.</div>`;
 }
+/* ---------- describe a meal (Gemini estimate + optional Firecrawl lookup) ---------- */
+let meal={t:'',w:'',busy:false,res:null,err:''};
+function mealCard(){
+  if(!localStorage.getItem(GK))return `<h3>Describe a meal</h3><div class="card"><div class="mut">Type what you ate in plain words and get calories + protein. Needs the free Gemini key first.</div><button class="sec" style="margin-top:8px;animation:none" onclick="go('chat')">Set up Gemini key</button></div>`;
+  const r=meal.res,fk=!!localStorage.getItem(FK);
+  return `<h3>Describe a meal</h3><div class="card"><textarea id="md" rows="2" placeholder="e.g. 2 rotis, 1 bowl chicken curry, small salad" oninput="meal.t=this.value">${esc(meal.t)}</textarea>
+  <input id="mw" style="margin-top:8px" placeholder="Where from? (optional, e.g. KFC, mom, Behrouz)" value="${esc(meal.w)}" oninput="meal.w=this.value">
+  <button class="full" style="margin-top:10px" onclick="estimateMeal()" ${meal.busy?'disabled':''}>${meal.busy?'Estimating...':'Estimate'}</button>
+  ${!fk?'<div class="mut" style="margin-top:6px">Tip: add a Firecrawl key in Review to look up restaurant nutrition pages.</div>':''}
+  ${meal.err?`<div style="margin-top:8px;color:#fb923c">${esc(meal.err)}</div>`:''}
+  ${r?`<div style="margin-top:12px">${r.items.map((x,i)=>`<div style="padding:6px 0;border-bottom:1px dashed var(--bd)"><input value="${esc(x.name)}" onchange="meal.res.items[${i}].name=this.value"><div class="row" style="margin-top:6px"><input type="number" inputmode="numeric" value="${x.kcal}" onchange="meal.res.items[${i}].kcal=+this.value||0" aria-label="kcal"><input type="number" inputmode="numeric" value="${x.p}" onchange="meal.res.items[${i}].p=+this.value||0" aria-label="protein g"><button class="sm sec fix" onclick="meal.res.items.splice(${i},1);render()">✕</button></div></div>`).join('')}
+  <div class="mut mono" style="margin:8px 0">Total ≈ ${r.items.reduce((a,x)=>a+(+x.kcal||0),0)} kcal · ${r.items.reduce((a,x)=>a+(+x.p||0),0)} g protein · ${r.src.length?'from restaurant info':'AI estimate'}</div>
+  ${r.note?`<div class="mut">${esc(r.note)}</div>`:''}${r.src.length?`<div class="mut" style="margin-top:4px">Source: ${r.src.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--a)">${esc(u.split("/")[2]||u)}</a>`).join(', ')}</div>`:''}
+  <div class="mut" style="margin-top:4px">Check the numbers - fix any that look off, then add.</div>
+  <div class="row" style="margin-top:8px"><button onclick="addMeal()" ${r.items.length?'':'disabled'}>Add all</button><button class="sec" onclick="meal.res=null;render()" style="animation:none">Discard</button></div></div>`:''}</div>`}
+async function fcSearch(q){
+  const r=await fetch('https://api.firecrawl.dev/v2/search',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+localStorage.getItem(FK)},body:JSON.stringify({query:q,limit:5})});
+  if(r.status===401||r.status===403)throw new Error('Firecrawl rejected the key');if(r.status===402)throw new Error('Firecrawl credits used up');if(!r.ok)throw new Error('Firecrawl error '+r.status);
+  const j=await r.json(),w=(j.data&&(j.data.web||j.data))||[];return (Array.isArray(w)?w:[]).filter(x=>x&&x.url).map(x=>({url:x.url,text:((x.title||'')+' - '+(x.description||x.markdown||'')).slice(0,700)}))}
+function parseMeal(t){const m=String(t).match(/\{[\s\S]*\}/);if(!m)throw new Error('Could not read the estimate - try again');const j=JSON.parse(m[0]);
+  const items=(Array.isArray(j.items)?j.items:[]).map(x=>({name:String(x.name||'Food').slice(0,60),kcal:Math.max(0,Math.min(3000,Math.round(+x.kcal||0))),p:Math.max(0,Math.min(200,Math.round(+x.protein_g||+x.p||0)))})).filter(x=>x.name).slice(0,12);
+  if(!items.length)throw new Error('No food found in that text');return {items,note:String(j.note||'').slice(0,200),used:!!j.used_sources}}
+async function estimateMeal(){
+  const t=meal.t.trim(),w=meal.w.trim();if(!t||meal.busy)return;if(t.length>400){meal.err='Keep it under 400 characters';render();return}
+  meal.busy=true;meal.err='';meal.res=null;render();let hits=[],warn='';
+  try{
+    if(w&&localStorage.getItem(FK)&&!/^(home|mom|mum|ghar|homemade|self)$/i.test(w)){try{hits=await fcSearch(w+' '+t.slice(0,80)+' calories protein nutrition')}catch(e){warn=e.message+' - used AI estimate. '}}
+    const sys=`You estimate nutrition for a 24-year-old man in India. Split the meal into items with realistic Indian portion sizes (restaurant portions are bigger and oilier than home food). If search results below give official numbers for the item at that place, use them and set used_sources true; otherwise estimate and set used_sources false. Reply ONLY with JSON: {"items":[{"name":"<item + portion>","kcal":<int>,"protein_g":<int>}],"note":"<one short line, e.g. what you assumed>","used_sources":<bool>}`;
+    const u='Meal: '+t+(w?'\nWhere from: '+w:'')+(hits.length?'\nSearch results:\n'+hits.map((h,i)=>'['+i+'] '+h.url+'\n'+h.text).join('\n'):'');
+    const a=await gem(sys,[{role:'user',parts:[{text:u}]}],{temperature:.2,maxOutputTokens:1024,responseMimeType:'application/json'});
+    const r=parseMeal(a);meal.res={items:r.items,note:warn+r.note,src:r.used?hits.slice(0,2).map(h=>h.url):[]}}
+  catch(e){meal.err=warn+e.message}
+  meal.busy=false;render()}
+function addMeal(){const r=meal.res;if(!r)return;const tag=meal.w.trim()?' ('+meal.w.trim().slice(0,20)+')':'';
+  r.items.forEach(x=>S.food.push({date:today(),name:(x.name+tag).slice(0,60),kcal:Math.round(+x.kcal||0),p:Math.round(+x.p||0)}));
+  meal={t:'',w:'',busy:false,res:null,err:''};save();render();toast('Meal logged ✓')}
+function saveFk(){const k=$('#fki').value.trim();if(!/^fc-\w{10,}$/.test(k)){alert('Paste a key that starts with fc-');return}localStorage.setItem(FK,k);render();toast('Firecrawl key saved')}
+function removeFk(){localStorage.removeItem(FK);render()}
 let dietDay=null;
 const TAGS={P:'🥣 You prep · 2 min',M:'👩 Ask mom',O:'🍽 Order / buy'};
 function dietCard(slot){const days=PLAN.diet,td=(new Date().getDay()+6)%7,di=dietDay===null?td:dietDay,D=days[di],tk=D.m.reduce((x,m)=>x+m[1],0),tp=D.m.reduce((x,m)=>x+m[2],0),names=['Breakfast','Lunch','Snack','Dinner'];
@@ -237,9 +276,10 @@ function coachSystem(){const names=[...allEx()];
   return `You are a personal gym and nutrition coach for ONE user: a 24-year-old man in India, restarting training after a long break, so he fatigues easily. He is non-veg, does not cook (breakfast is OK, lunch is what his mom packs, other meals are often outside food). Goals: lose fat and build muscle, noticeable change for the date in goals, lean by May. Plan: ${curPhase().name} phase. Follow current evidence-based guidance (protein ~1.6-2.2 g/kg, ~500 kcal deficit, 0.5-1% bodyweight loss per week, progressive overload, RPE). Be honest, practical and brief (under 120 words, plain words, short bullets). If he missed a session or is tired, reduce volume, never shame. Never diagnose; for chest pain, dizziness or sharp pain tell him to stop and see a doctor.
 If you want the app to change something, end your reply with ONE line exactly like: ACTION: {"kcal":1800} . Allowed keys: kcal, protein, steps, water_l, sleep_h, and swap:{"from":"<exact exercise name>","to":"<new exercise>"}. Exercise names in the plan: ${names.join('; ')}. Only add ACTION when he asks for a change or you clearly recommend one, and explain why in the reply.
 Current data (JSON): ${JSON.stringify(summary())}`}
-async function callGemini(){
-  const key=localStorage.getItem(GK),hist=S.chat.slice(-14).map(m=>({role:m.r==='u'?'user':'model',parts:[{text:m.t}]}));
-  const body=JSON.stringify({system_instruction:{parts:[{text:coachSystem()}]},contents:hist,generationConfig:{temperature:.6,maxOutputTokens:2048}});let last='';
+function callGemini(){return gem(coachSystem(),S.chat.slice(-14).map(m=>({role:m.r==='u'?'user':'model',parts:[{text:m.t}]})),{temperature:.6,maxOutputTokens:2048})}
+async function gem(sys,contents,cfg){
+  const key=localStorage.getItem(GK);
+  const body=JSON.stringify({system_instruction:{parts:[{text:sys}]},contents,generationConfig:cfg});let last='';
   for(const m of MODELS){
     let r;try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},body})}catch(e){throw new Error('No internet connection.')}
     if(r.status===400||r.status===403){throw new Error('Gemini rejected the key. Remove it in the Review tab and paste again.')}
@@ -274,7 +314,8 @@ function viewCoach(){
   <div class="card"><b>Gym basics</b><ul style="padding-left:18px;margin:6px 0">${PLAN.rules.map(r=>`<li style="margin:5px 0">${esc(r)}</li>`).join('')}</ul></div>
   <div class="card"><b>Dates</b>${S.goals.map((g,i)=>`<div class="row" style="margin:8px 0"><span>${esc(g.name)}</span><input type="date" value="${g.date}" onchange="S.goals[${i}].date=this.value;save()"></div>`).join('')||'<div class="mut">No goals yet</div>'}</div>
   <div class="card"><b>Backup &amp; data</b><div class="mut">Last backup: ${localStorage.getItem(BK)||'never'}. Back up weekly - data lives only in this browser.</div><div class="row" style="margin-top:8px"><button class="sec" onclick="exportData()" style="animation:none">Export</button><button class="sec" onclick="$('#imp').click()" style="animation:none">Import</button></div><input id="imp" type="file" accept=".json" style="display:none" onchange="importData(this)">
-  <div class="mut mono" style="margin-top:10px">App version v7</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
+  </div><div class="card"><b>Restaurant lookup (optional)</b><div class="mut" style="margin:6px 0">Free key from <a href="https://www.firecrawl.dev/app/api-keys" target="_blank" rel="noopener" style="color:var(--a)">firecrawl.dev</a> - used only when you type where a meal is from. Stays on this phone.</div>${localStorage.getItem(FK)?'<div class="row"><span class="mut">Key saved ✓</span><button class="sec sm fix" style="animation:none" onclick="removeFk()">Remove</button></div>':'<input id="fki" type="password" placeholder="fc-..." autocomplete="off"><button class="sec" style="margin-top:8px;animation:none" onclick="saveFk()">Save key</button>'}
+  <div class="mut mono" style="margin-top:10px">App version v8</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
 function removeKey(){if(confirm('Remove Gemini key and chat?')){localStorage.removeItem(GK);localStorage.removeItem(GC);S.chat=[];save();render()}}
 function applyKcal(d){S.targets.kcal=Math.max(1700,Math.min(2400,S.targets.kcal+d));save();render()}
 function setPhase(p){S.phase=p;save();render()}
