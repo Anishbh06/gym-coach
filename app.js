@@ -149,7 +149,7 @@ function viewFood(){
   return `<div class="eyebrow">// fuel</div><h2>Food</h2><div class="card hero"><div class="row" style="justify-content:space-around">
   <div style="text-align:center">${ring(t.p/T.protein,112,10,'g',t.p,'of '+T.protein+' g')}<div class="mut" style="margin-top:6px">PROTEIN</div></div>
   <div style="text-align:center">${ring(t.kcal/T.kcal,112,10,t.kcal>T.kcal?'#fb923c':'g',t.kcal,'of '+T.kcal)}<div class="mut" style="margin-top:6px">CALORIES</div></div></div>
-  <div style="margin-top:12px;font-weight:600">${tip}</div></div>
+  ${t.n?restCard(t,T,f):`<div style="margin-top:12px;font-weight:600">${tip}</div>`}</div>
   ${dietCard(slot)}
   <h3>Eaten today</h3><div class="card">${f.map(x=>`<div class="row" style="padding:6px 0"><span>${esc(x.name)}<br><span class="mut">${x.kcal} kcal · ${x.p} g protein</span></span><button class="sm sec fix" onclick="delFood(${S.food.indexOf(x)})">✕</button></div>`).join('')||'<div class="mut">Nothing logged yet - tap a food below.</div>'}</div>
   ${mealCard()}
@@ -157,6 +157,30 @@ function viewFood(){
   <h3>Custom</h3><div class="card"><input id="fn" placeholder="What did you eat?"><div class="row" style="margin-top:8px"><input id="fk" type="number" inputmode="numeric" placeholder="kcal"><input id="fp" type="number" inputmode="numeric" placeholder="protein g"></div>
   <button class="full" style="margin-top:10px" onclick="addCustom()">Add</button></div><div class="mut">Numbers are rough estimates - close is good enough.</div>`;
 }
+/* ---------- rest of today: what went wrong + what to eat next (rule-based, offline) ---------- */
+const LEAN=['Whey 1 scoop','Chicken breast 150g','Egg boiled','Curd 1 cup','Fish curry 1 bowl','Chicken curry 1 bowl','Omelette 2 eggs','Roasted chana 40g','Paneer 100g','Sprouts bowl','Dal 1 katori'];
+function slotsLeft(){const h=new Date().getHours();return ['breakfast','lunch','snack','dinner'].filter((x,i)=>h<[11,15,18,22][i])}
+function pickFoods(pl,kl){const c=LEAN.map(n=>PLAN.foods.findIndex(x=>x[0]===n)).filter(i=>i>=0).sort((a,b)=>PLAN.foods[b][2]/PLAN.foods[b][1]-PLAN.foods[a][2]/PLAN.foods[a][1]);
+  const out=[],cnt={};let p=0,k=0;for(let pass=0;pass<3&&p<pl;pass++)for(const i of c){const x=PLAN.foods[i],max=x[0]==='Egg boiled'?3:x[0]==='Whey 1 scoop'?1:1;
+    if(p>=pl)break;if((cnt[i]||0)>=max||k+x[1]>kl||out.length>=4)continue;cnt[i]=(cnt[i]||0)+1;out.push(i);p+=x[2];k+=x[1]}
+  return {out,p,k}}
+function restCard(t,T,f){const kl=T.kcal-t.kcal,pl=T.protein-t.p,left=slotsLeft(),late=!left.length,L=[];
+  const big=f.slice().sort((a,b)=>b.kcal-a.kcal)[0],weak=f.filter(x=>x.kcal>=400&&x.p/x.kcal<0.05);
+  if(kl<-150){L.push(`<b>Over by ${-kl} kcal.</b> Biggest: ${esc(big.name)} (${big.kcal} kcal, ${Math.round(big.kcal/t.kcal*100)}% of today).`);
+    if(!late)L.push(`Next meal: lean protein + veg only - grilled chicken 150 g + salad (~300 kcal) or 3 boiled eggs + salad. Skip rice/roti tonight.`);
+    L.push('Walk 30 min today (~120-150 kcal). Drink water.');
+    L.push('Tomorrow: eat your normal plan. Don\'t skip meals or starve - one high day doesn\'t undo the week.')}
+  else if(kl<=150&&pl<=10)L.push('<b>On target today 🎯</b> Nothing more needed.');
+  else if(late)L.push(`<b>${pl>0?pl+' g protein':''}${pl>0&&kl>0?' and ':''}${kl>0?kl+' kcal':''} short.</b> Late now - if hungry, curd or whey. Small misses are fine.`);
+  else{L.push(`<b>Left: ${Math.max(0,kl)} kcal · ${Math.max(0,pl)} g protein</b> · meals left: ${left.join(', ')}`);
+    if(pl>10){const r=pickFoods(pl,Math.max(0,kl));
+      if(r.out.length)L.push(`To hit protein (+${r.p} g, ${r.k} kcal):<div class="chips" style="margin-top:6px">${r.out.map(i=>`<button class="sm" onclick="addFood(${i})">+ ${esc(PLAN.foods[i][0])}</button>`).join('')}</div>`);
+      if(r.p<pl)L.push(`Calories are tight for ${pl} g protein - whey and boiled eggs give most protein per calorie.`);
+      if(kl-r.k>250)L.push(`Still ~${kl-r.k} kcal spare after that - 1-2 roti or a fruit is fine.`)}
+    else L.push('Protein done ✓. Rest is optional - roti, fruit or curd if hungry.')}
+  if(weak.length)L.push(`<span class="mut">Low protein for its size: ${weak.map(x=>esc(x.name)).join(', ')}. Next time half the rice/fried part, add chicken/eggs.</span>`);
+  return `<div class="eyebrow" style="margin-top:14px">rest of today</div>${L.map(x=>`<div style="margin-top:8px">${x}</div>`).join('')}${localStorage.getItem(GK)?`<button class="sec sm" style="margin-top:10px;animation:none" onclick="reviewDay()">Review my day with coach</button>`:''}`}
+function reviewDay(){go('chat');setTimeout(()=>{const el=$('#ci');if(el){el.value='Review my food today: what did I do wrong, and what should I eat for the rest of the day to hit my calories and protein?';sendChat()}},50)}
 /* ---------- describe a meal (Gemini estimate + optional Firecrawl lookup) ---------- */
 let meal={t:'',w:'',busy:false,res:null,err:'',stage:''};
 async function tfetch(u,o,ms){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);try{return await fetch(u,{...o,signal:c.signal})}catch(e){throw new Error(e.name==='AbortError'?'timeout':'No internet connection.')}finally{clearTimeout(t)}}
@@ -170,7 +194,7 @@ function mealCard(){
   ${meal.err?`<div style="margin-top:8px;color:#fb923c">${esc(meal.err)}</div>`:''}
   ${r?`<div style="margin-top:12px">${r.items.map((x,i)=>`<div style="padding:6px 0;border-bottom:1px dashed var(--bd)"><input value="${esc(x.name)}" onchange="meal.res.items[${i}].name=this.value"><div class="row" style="margin-top:6px"><input type="number" inputmode="numeric" value="${x.kcal}" onchange="meal.res.items[${i}].kcal=+this.value||0" aria-label="kcal"><input type="number" inputmode="numeric" value="${x.p}" onchange="meal.res.items[${i}].p=+this.value||0" aria-label="protein g"><button class="sm sec fix" onclick="meal.res.items.splice(${i},1);render()">✕</button></div></div>`).join('')}
   <div class="mut mono" style="margin:8px 0">Total ≈ ${r.items.reduce((a,x)=>a+(+x.kcal||0),0)} kcal · ${r.items.reduce((a,x)=>a+(+x.p||0),0)} g protein · ${r.src.length?'from restaurant info':'AI estimate'}</div>
-  ${r.note?`<div class="mut">${esc(r.note)}</div>`:''}${r.src.length?`<div class="mut" style="margin-top:4px">Source: ${r.src.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--a)">${esc(u.split("/")[2]||u)}</a>`).join(', ')}</div>`:''}
+  ${r.verdict?`<div style="margin:6px 0;font-weight:600">${esc(r.verdict)}</div>`:''}${r.note?`<div class="mut">${esc(r.note)}</div>`:''}${r.src.length?`<div class="mut" style="margin-top:4px">Source: ${r.src.map(u=>`<a href="${esc(u)}" target="_blank" rel="noopener" style="color:var(--a)">${esc(u.split("/")[2]||u)}</a>`).join(', ')}</div>`:''}
   <div class="mut" style="margin-top:4px">Check the numbers - fix any that look off, then add.</div>
   <div class="row" style="margin-top:8px"><button onclick="addMeal()" ${r.items.length?'':'disabled'}>Add all</button><button class="sec" onclick="meal.res=null;render()" style="animation:none">Discard</button></div></div>`:''}</div>`}
 async function fcSearch(q){
@@ -179,17 +203,17 @@ async function fcSearch(q){
   const j=await r.json(),w=(j.data&&(j.data.web||j.data))||[];return (Array.isArray(w)?w:[]).filter(x=>x&&x.url).map(x=>({url:x.url,text:((x.title||'')+' - '+(x.description||x.markdown||'')).slice(0,700)}))}
 function parseMeal(t){const m=String(t).match(/\{[\s\S]*\}/);if(!m)throw new Error('Could not read the estimate - try again');const j=JSON.parse(m[0]);
   const items=(Array.isArray(j.items)?j.items:[]).map(x=>({name:String(x.name||'Food').slice(0,60),kcal:Math.max(0,Math.min(3000,Math.round(+x.kcal||0))),p:Math.max(0,Math.min(200,Math.round(+x.protein_g||+x.p||0)))})).filter(x=>x.name).slice(0,12);
-  if(!items.length)throw new Error('No food found in that text');return {items,note:String(j.note||'').slice(0,200),used:!!j.used_sources}}
+  if(!items.length)throw new Error('No food found in that text');return {items,note:String(j.note||'').slice(0,200),verdict:String(j.verdict||'').slice(0,240),used:!!j.used_sources}}
 async function estimateMeal(){
   const t=meal.t.trim(),w=meal.w.trim();if(!t||meal.busy)return;if(t.length>400){meal.err='Keep it under 400 characters';render();return}
   meal.busy=true;meal.err='';meal.res=null;render();let hits=[],warn='';
   try{
     if(w&&localStorage.getItem(FK)&&!/^(home|mom|mum|ghar|homemade|self)$/i.test(w)){meal.stage='Looking up '+w.slice(0,25)+'...';render();try{hits=await fcSearch(w+' '+t.slice(0,80)+' calories protein nutrition')}catch(e){warn=e.message+' - used AI estimate. '}}
     meal.stage='Estimating...';render();
-    const sys=`You estimate nutrition for a 24-year-old man in India. Split the meal into items with realistic Indian portion sizes (restaurant portions are bigger and oilier than home food). If search results below give official numbers for the item at that place, use them and set used_sources true; otherwise estimate and set used_sources false. Reply ONLY with JSON: {"items":[{"name":"<item + portion>","kcal":<int>,"protein_g":<int>}],"note":"<one short line, e.g. what you assumed>","used_sources":<bool>}`;
-    const u='Meal: '+t+(w?'\nWhere from: '+w:'')+(hits.length?'\nSearch results:\n'+hits.map((h,i)=>'['+i+'] '+h.url+'\n'+h.text).join('\n'):'');
+    const sys=`You estimate nutrition for a 24-year-old man in India. Split the meal into items with realistic Indian portion sizes (restaurant portions are bigger and oilier than home food). If search results below give official numbers for the item at that place, use them and set used_sources true; otherwise estimate and set used_sources false. Reply ONLY with JSON: {"items":[{"name":"<item + portion>","kcal":<int>,"protein_g":<int>}],"note":"<one short line, e.g. what you assumed>","verdict":"<one short line: what was good or bad about this meal for fat loss + muscle (protein per calorie, oil, portion) and one fix for next time>","used_sources":<bool>}`;
+    const ds=sums(today()),u='Already eaten today: '+ds.kcal+' kcal, '+ds.p+' g protein. Daily target: '+S.targets.kcal+' kcal, '+S.targets.protein+' g protein.\nMeal: '+t+(w?'\nWhere from: '+w:'')+(hits.length?'\nSearch results:\n'+hits.map((h,i)=>'['+i+'] '+h.url+'\n'+h.text).join('\n'):'');
     const a=await gem(sys,[{role:'user',parts:[{text:u}]}],{temperature:.2,maxOutputTokens:4096,responseMimeType:'application/json'},20000);
-    const r=parseMeal(a);meal.res={items:r.items,note:warn+r.note,src:r.used?hits.slice(0,2).map(h=>h.url):[]}}
+    const r=parseMeal(a);meal.res={items:r.items,note:warn+r.note,verdict:r.verdict,src:r.used?hits.slice(0,2).map(h=>h.url):[]}}
   catch(e){meal.err=warn+e.message}
   meal.busy=false;render()}
 function addMeal(){const r=meal.res;if(!r)return;const tag=meal.w.trim()?' ('+meal.w.trim().slice(0,20)+')':'';
@@ -317,7 +341,7 @@ function viewCoach(){
   <div class="card"><b>Dates</b>${S.goals.map((g,i)=>`<div class="row" style="margin:8px 0"><span>${esc(g.name)}</span><input type="date" value="${g.date}" onchange="S.goals[${i}].date=this.value;save()"></div>`).join('')||'<div class="mut">No goals yet</div>'}</div>
   <div class="card"><b>Backup &amp; data</b><div class="mut">Last backup: ${localStorage.getItem(BK)||'never'}. Back up weekly - data lives only in this browser.</div><div class="row" style="margin-top:8px"><button class="sec" onclick="exportData()" style="animation:none">Export</button><button class="sec" onclick="$('#imp').click()" style="animation:none">Import</button></div><input id="imp" type="file" accept=".json" style="display:none" onchange="importData(this)">
   </div><div class="card"><b>Restaurant lookup (optional)</b><div class="mut" style="margin:6px 0">Free key from <a href="https://www.firecrawl.dev/app/api-keys" target="_blank" rel="noopener" style="color:var(--a)">firecrawl.dev</a> - used only when you type where a meal is from. Stays on this phone.</div>${localStorage.getItem(FK)?'<div class="row"><span class="mut">Key saved ✓</span><button class="sec sm fix" style="animation:none" onclick="removeFk()">Remove</button></div>':'<input id="fki" type="password" placeholder="fc-..." autocomplete="off"><button class="sec" style="margin-top:8px;animation:none" onclick="saveFk()">Save key</button>'}
-  <div class="mut mono" style="margin-top:10px">App version v8.1</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
+  <div class="mut mono" style="margin-top:10px">App version v9</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
 function removeKey(){if(confirm('Remove Gemini key and chat?')){localStorage.removeItem(GK);localStorage.removeItem(GC);S.chat=[];save();render()}}
 function applyKcal(d){S.targets.kcal=Math.max(1700,Math.min(2400,S.targets.kcal+d));save();render()}
 function setPhase(p){S.phase=p;save();render()}
