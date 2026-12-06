@@ -9,7 +9,7 @@ function cycleTheme(){const o=['auto','dark','light'],c=localStorage.getItem('gy
 theme();let S=load(),tab='today',draft=null,busy=false,rid=0;
 function load(){let s=null;try{s=JSON.parse(localStorage.getItem(KEY))}catch(e){}
   if(!s||s.v!==1)s={v:1,profile:null,targets:{...PLAN.targets},goals:[],workouts:[],food:[],body:[],steps:{}};return fix(s)}
-function fix(s){s.water=s.water||{};s.energy=s.energy||{};s.swaps=s.swaps||{};s.chat=s.chat||[];s.phase=s.phase||null;
+function fix(s){s.water=s.water||{};s.pantry=s.pantry||[];s.budget=s.budget||200;s.area=s.area||'Kathriguppe, Bangalore';s.nope=s.nope&&s.nope.date===today()?s.nope:{date:today(),l:[]};s.energy=s.energy||{};s.swaps=s.swaps||{};s.chat=s.chat||[];s.phase=s.phase||null;
   s.targets={...PLAN.targets,...(s.targets||{})};s.workouts=(s.workouts||[]).filter(w=>w&&Array.isArray(w.ex));return s}
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 const daysTo=d=>Math.ceil((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);
@@ -152,34 +152,69 @@ function viewFood(){
   ${t.n?restCard(t,T,f):`<div style="margin-top:12px;font-weight:600">${tip}</div>`}</div>
   ${dietCard(slot)}
   <h3>Eaten today</h3><div class="card">${f.map(x=>`<div class="row" style="padding:6px 0"><span>${esc(x.name)}<br><span class="mut">${x.kcal} kcal · ${x.p} g protein</span></span><button class="sm sec fix" onclick="delFood(${S.food.indexOf(x)})">✕</button></div>`).join('')||'<div class="mut">Nothing logged yet - tap a food below.</div>'}</div>
+  ${pantryCard()}
   ${mealCard()}
   <h3>Quick add</h3>${(()=>{const c=(x,i)=>`<button onclick="addFood(${i})">${esc(x[0])} <span class="mut">${x[2]}g</span></button>`,A=PLAN.foods.map(c);return `<div class="chips">${A.slice(0,8).join('')}</div>${A.length>8?`<details style="margin-top:10px"><summary class="mut">More foods (${A.length-8}) ▾</summary><div class="chips" style="margin-top:8px">${A.slice(8).join('')}</div></details>`:''}`})()}
   <h3>Custom</h3><div class="card"><input id="fn" placeholder="What did you eat?"><div class="row" style="margin-top:8px"><input id="fk" type="number" inputmode="numeric" placeholder="kcal"><input id="fp" type="number" inputmode="numeric" placeholder="protein g"></div>
   <button class="full" style="margin-top:10px" onclick="addCustom()">Add</button></div><div class="mut">Numbers are rough estimates - close is good enough.</div>`;
 }
 /* ---------- rest of today: what went wrong + what to eat next (rule-based, offline) ---------- */
-const LEAN=['Whey 1 scoop','Chicken breast 150g','Egg boiled','Curd 1 cup','Fish curry 1 bowl','Chicken curry 1 bowl','Omelette 2 eggs','Roasted chana 40g','Paneer 100g','Sprouts bowl','Dal 1 katori'];
+/* name, kcal, protein g, approx ₹ (Bangalore 2026, rough), pantry key or '' for order-only */
+const SUG=[['Boiled eggs x2',156,12,14,'eggs'],['Soya chunks 50g cooked',170,26,12,'soya'],['Curd 1 cup',100,6,15,'curd'],['Milk 250ml',150,8,15,'milk'],
+ ['Whey 1 scoop',120,24,75,'whey'],['Roasted chana 40g',150,8,8,'chana'],['Peanuts 30g',170,7,5,'peanuts'],['Paneer 100g',265,18,45,'paneer'],
+ ['Bread 2 slices',140,5,8,'bread'],['Banana',105,1,8,'banana'],
+ ['Chicken kabab half plate',350,30,150,''],['Tandoori chicken half',400,45,200,''],['Egg bhurji + 2 roti',450,22,110,''],['Grilled chicken + salad',350,40,200,''],['Chicken curry + 2 roti',550,30,180,'']];
+const PANTRY=[...new Set(SUG.map(x=>x[4]).filter(Boolean))];
+function pickSug(pl,kl,maxN,budget=S.budget){const has=new Set(S.pantry),no=new Set(S.nope.l),cand=SUG.map((x,i)=>({i,x,src:x[4]?(has.has(x[4])?'have':'buy'):'order'})).filter(c=>!no.has(c.x[0])&&c.x[2]>=5);
+  const rank={have:0,buy:1,order:2};cand.sort((a,b)=>rank[a.src]-rank[b.src]||b.x[2]/b.x[1]-a.x[2]/a.x[1]);
+  const out=[];let p=0,k=0,rs=0;for(const c of cand){if(p>=pl||out.length>=maxN)break;const cost=c.src==='have'?0:c.x[3];if(k+c.x[1]>kl||rs+cost>budget)continue;out.push(c);p+=c.x[2];k+=c.x[1];rs+=cost}
+  return {out,p,k,rs}}
+function mainMeal(kl){const no=new Set(S.nope.l),c=SUG.map((x,i)=>({i,x,src:'order'})).filter(c=>!c.x[4]&&!no.has(c.x[0])&&c.x[3]<=S.budget&&c.x[1]<=kl).sort((a,b)=>b.x[2]-a.x[2]||a.x[3]-b.x[3]);return c[0]||null}
+function sugChips(r){return `<div class="chips" style="margin-top:6px">${r.out.map(c=>`<span style="display:inline-flex;gap:2px"><button class="sm" onclick="addSug(${c.i})">+ ${esc(c.x[0])} · ${c.src==='have'?'have':'~₹'+c.x[3]}</button><button class="sm" aria-label="not available" onclick="nope(${c.i})">✕</button></span>`).join('')}</div><div class="mut" style="margin-top:4px">Tap to log · ✕ = don't have it, show another · prices approx</div>`}
+function addSug(i){const x=SUG[i];S.food.push({date:today(),name:x[0],kcal:x[1],p:x[2]});save();render();toast('Logged ✓')}
+function nope(i){S.nope.l.push(SUG[i][0]);save();render()}
+function togPantry(k){const i=S.pantry.indexOf(k);i<0?S.pantry.push(k):S.pantry.splice(i,1);save();render()}
+let pantryOpen=false;
+function pantryCard(){return `<details class="card" ${pantryOpen?'open':''} ontoggle="pantryOpen=this.open"><summary><b>🏠 What I have · budget ₹${S.budget}/meal</b></summary><div class="mut" style="margin:8px 0">Tap what's at home - suggestions use these first.</div>
+  <div class="chips">${PANTRY.map(k=>`<button onclick="togPantry('${k}')" style="${S.pantry.includes(k)?'background:var(--grad);color:#04120f;border-color:transparent':''}">${S.pantry.includes(k)?'✓ ':''}${k}</button>`).join('')}</div>
+  <div class="row" style="margin-top:10px"><input type="number" inputmode="numeric" value="${S.budget}" onchange="S.budget=Math.max(30,Math.min(1000,+this.value||200));save();render()" aria-label="budget per meal"><input value="${esc(S.area)}" onchange="S.area=this.value.trim().slice(0,60)||S.area;save()" aria-label="area"></div><div class="mut" style="margin-top:4px">₹ per meal · your area (for order ideas)</div>
+  ${S.nope.l.length?`<button class="sec sm" style="margin-top:8px;animation:none" onclick="S.nope.l=[];save();render()">Show skipped items again</button>`:''}</details>`}
+/* order nearby: Firecrawl search snippets (not scraping Swiggy/Zomato) + Gemini picks within budget */
+let ord={busy:false,res:null,err:''};
+async function findOrder(){if(ord.busy)return;const t=sums(today()),T=S.targets,kl=Math.max(250,T.kcal-t.kcal),pl=Math.max(0,T.protein-t.p);ord={busy:true,res:null,err:''};render();let hits=[],warn='';
+  try{if(localStorage.getItem(FK)){try{hits=await fcSearch('high protein chicken egg dishes '+S.area+' restaurant menu price')}catch(e){warn=e.message+'. '}}
+    const sys=`You suggest food to ORDER (Swiggy/Zomato or walk-in) for a man in ${S.area}, India, on a fat-loss + muscle plan. Pick 3 options, each a single meal under ₹${S.budget} total, fitting about ${kl} kcal or less, with as much protein as possible (grilled/tandoori/kabab/egg over fried and creamy). Prefer real places from the search results; if none fit, suggest common dishes sold nearby and set place to "any local shop". Prices and nutrition are estimates. Reply ONLY JSON: {"options":[{"dish":"<dish + portion>","place":"<restaurant>","price":<int rupees>,"kcal":<int>,"protein_g":<int>}],"note":"<one short line>"}`;
+    const u='Need today: about '+kl+' kcal left, '+pl+' g protein left. Budget ₹'+S.budget+'.'+(hits.length?'\nSearch results:\n'+hits.map(h=>h.url+'\n'+h.text).join('\n'):'');
+    const a=await gem(sys,[{role:'user',parts:[{text:u}]}],{temperature:.3,maxOutputTokens:4096,responseMimeType:'application/json'},20000);
+    const m=String(a).match(/\{[\s\S]*\}/);if(!m)throw new Error('Could not read the suggestions - try again');const j=JSON.parse(m[0]);
+    const o=(Array.isArray(j.options)?j.options:[]).slice(0,3).map(x=>({dish:String(x.dish||'').slice(0,60),place:String(x.place||'').slice(0,40),price:Math.max(0,Math.min(5000,Math.round(+x.price||0))),kcal:Math.max(0,Math.min(3000,Math.round(+x.kcal||0))),p:Math.max(0,Math.min(200,Math.round(+x.protein_g||0)))})).filter(x=>x.dish);
+    if(!o.length)throw new Error('No options found - try again');ord.res={o,note:warn+String(j.note||'').slice(0,160)}}catch(e){ord.err=warn+e.message}
+  ord.busy=false;render()}
+function ordCard(){if(!localStorage.getItem(GK))return '';const r=ord.res;
+  return `<button class="sec sm" style="margin-top:10px;animation:none" onclick="findOrder()" ${ord.busy?'disabled':''}>${ord.busy?'Searching nearby...':'Find food to order under ₹'+S.budget}</button>
+  ${ord.err?`<div style="margin-top:6px;color:#fb923c">${esc(ord.err)}</div>`:''}
+  ${r?`<div style="margin-top:8px">${r.o.map((x,i)=>`<div class="row" style="padding:6px 0;border-bottom:1px dashed var(--bd)"><span>${esc(x.dish)}<br><span class="mut">${esc(x.place)} · ~₹${x.price} · ${x.kcal} kcal · ${x.p} g</span></span><button class="sm sec fix" onclick="ateOrd(${i})">+ Ate it</button></div>`).join('')}<div class="mut" style="margin-top:4px">${esc(r.note)} Prices approx - check in the app.</div></div>`:''}`}
+function ateOrd(i){const x=ord.res&&ord.res.o[i];if(!x)return;S.food.push({date:today(),name:(x.dish+(x.place&&!/any local/i.test(x.place)?' ('+x.place+')':'')).slice(0,60),kcal:x.kcal,p:x.p});ord.res=null;save();render();toast('Logged ✓')}
 function slotsLeft(){const h=new Date().getHours();return ['breakfast','lunch','snack','dinner'].filter((x,i)=>h<[11,15,18,22][i])}
-function pickFoods(pl,kl){const c=LEAN.map(n=>PLAN.foods.findIndex(x=>x[0]===n)).filter(i=>i>=0).sort((a,b)=>PLAN.foods[b][2]/PLAN.foods[b][1]-PLAN.foods[a][2]/PLAN.foods[a][1]);
-  const out=[],cnt={};let p=0,k=0;for(let pass=0;pass<3&&p<pl;pass++)for(const i of c){const x=PLAN.foods[i],max=x[0]==='Egg boiled'?3:x[0]==='Whey 1 scoop'?1:1;
-    if(p>=pl)break;if((cnt[i]||0)>=max||k+x[1]>kl||out.length>=4)continue;cnt[i]=(cnt[i]||0)+1;out.push(i);p+=x[2];k+=x[1]}
-  return {out,p,k}}
 function restCard(t,T,f){const kl=T.kcal-t.kcal,pl=T.protein-t.p,left=slotsLeft(),late=!left.length,L=[];
   const big=f.slice().sort((a,b)=>b.kcal-a.kcal)[0],weak=f.filter(x=>x.kcal>=400&&x.p/x.kcal<0.05);
   if(kl<-150){L.push(`<b>Over by ${-kl} kcal.</b> Biggest: ${esc(big.name)} (${big.kcal} kcal, ${Math.round(big.kcal/t.kcal*100)}% of today).`);
-    if(!late)L.push(`Next meal: lean protein + veg only - grilled chicken 150 g + salad (~300 kcal) or 3 boiled eggs + salad. Skip rice/roti tonight.`);
+    if(!late){const r=pickSug(Math.max(pl,20),350,2);L.push('Next meal: lean protein + salad/veg only. Skip rice/roti tonight.'+(r.out.length?sugChips(r):''))}
     L.push('Walk 30 min today (~120-150 kcal). Drink water.');
     L.push('Tomorrow: eat your normal plan. Don\'t skip meals or starve - one high day doesn\'t undo the week.')}
   else if(kl<=150&&pl<=10)L.push('<b>On target today 🎯</b> Nothing more needed.');
   else if(late)L.push(`<b>${pl>0?pl+' g protein':''}${pl>0&&kl>0?' and ':''}${kl>0?kl+' kcal':''} short.</b> Late now - if hungry, curd or whey. Small misses are fine.`);
   else{L.push(`<b>Left: ${Math.max(0,kl)} kcal · ${Math.max(0,pl)} g protein</b> · meals left: ${left.join(', ')}`);
-    if(pl>10){const r=pickFoods(pl,Math.max(0,kl));
-      if(r.out.length)L.push(`To hit protein (+${r.p} g, ${r.k} kcal):<div class="chips" style="margin-top:6px">${r.out.map(i=>`<button class="sm" onclick="addFood(${i})">+ ${esc(PLAN.foods[i][0])}</button>`).join('')}</div>`);
-      if(r.p<pl)L.push(`Calories are tight for ${pl} g protein - whey and boiled eggs give most protein per calorie.`);
-      if(kl-r.k>250)L.push(`Still ~${kl-r.k} kcal spare after that - 1-2 roti or a fruit is fine.`)}
+    if(pl>10){const mm=pl>35&&left.some(x=>x==='lunch'||x==='dinner')?mainMeal(kl-150):null,mp=mm?mm.x[2]:0,mk=mm?mm.x[1]:0;
+      if(mm)L.push(`Main meal (${left.includes('lunch')?'lunch':'dinner'}): +${mp} g, ${mk} kcal, ~₹${mm.x[3]}`+sugChips({out:[mm]}));
+      const r=pickSug(pl-mp,Math.max(0,kl-mk),3,S.budget*Math.max(1,left.length-(mm?1:0)));
+      if(r.out.length&&pl-mp>5)L.push(`${mm?'Snacks to top up':'To hit protein'} (+${r.p} g, ${r.k} kcal${r.rs?', ~₹'+r.rs:''}):`+sugChips(r));
+      const gap=pl-mp-(pl-mp>5?r.p:0),kcalLeft=kl-mk-r.k;
+      if(gap>10)L.push(kcalLeft>250?`Still ~${gap} g protein short - make your other meal chicken/eggs too, or tap Find food to order.`:`Can't fully close ${gap} g protein within calories - eggs and soya chunks give the most protein per ₹ and per calorie.`);
+      else if(kcalLeft>250)L.push(`~${kcalLeft} kcal spare after that - 1-2 roti or rice with meals is fine.`)}
     else L.push('Protein done ✓. Rest is optional - roti, fruit or curd if hungry.')}
   if(weak.length)L.push(`<span class="mut">Low protein for its size: ${weak.map(x=>esc(x.name)).join(', ')}. Next time half the rice/fried part, add chicken/eggs.</span>`);
-  return `<div class="eyebrow" style="margin-top:14px">rest of today</div>${L.map(x=>`<div style="margin-top:8px">${x}</div>`).join('')}${localStorage.getItem(GK)?`<button class="sec sm" style="margin-top:10px;animation:none" onclick="reviewDay()">Review my day with coach</button>`:''}`}
+  return `<div class="eyebrow" style="margin-top:14px">rest of today</div>${L.map(x=>`<div style="margin-top:8px">${x}</div>`).join('')}${late||kl<-150?'':ordCard()}${localStorage.getItem(GK)?`<button class="sec sm" style="margin-top:10px;animation:none" onclick="reviewDay()">Review my day with coach</button>`:''}`}
 function reviewDay(){go('chat');setTimeout(()=>{const el=$('#ci');if(el){el.value='Review my food today: what did I do wrong, and what should I eat for the rest of the day to hit my calories and protein?';sendChat()}},50)}
 /* ---------- describe a meal (Gemini estimate + optional Firecrawl lookup) ---------- */
 let meal={t:'',w:'',busy:false,res:null,err:'',stage:''};
@@ -341,7 +376,7 @@ function viewCoach(){
   <div class="card"><b>Dates</b>${S.goals.map((g,i)=>`<div class="row" style="margin:8px 0"><span>${esc(g.name)}</span><input type="date" value="${g.date}" onchange="S.goals[${i}].date=this.value;save()"></div>`).join('')||'<div class="mut">No goals yet</div>'}</div>
   <div class="card"><b>Backup &amp; data</b><div class="mut">Last backup: ${localStorage.getItem(BK)||'never'}. Back up weekly - data lives only in this browser.</div><div class="row" style="margin-top:8px"><button class="sec" onclick="exportData()" style="animation:none">Export</button><button class="sec" onclick="$('#imp').click()" style="animation:none">Import</button></div><input id="imp" type="file" accept=".json" style="display:none" onchange="importData(this)">
   </div><div class="card"><b>Restaurant lookup (optional)</b><div class="mut" style="margin:6px 0">Free key from <a href="https://www.firecrawl.dev/app/api-keys" target="_blank" rel="noopener" style="color:var(--a)">firecrawl.dev</a> - used only when you type where a meal is from. Stays on this phone.</div>${localStorage.getItem(FK)?'<div class="row"><span class="mut">Key saved ✓</span><button class="sec sm fix" style="animation:none" onclick="removeFk()">Remove</button></div>':'<input id="fki" type="password" placeholder="fc-..." autocomplete="off"><button class="sec" style="margin-top:8px;animation:none" onclick="saveFk()">Save key</button>'}
-  <div class="mut mono" style="margin-top:10px">App version v9</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
+  <div class="mut mono" style="margin-top:10px">App version v10</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
 function removeKey(){if(confirm('Remove Gemini key and chat?')){localStorage.removeItem(GK);localStorage.removeItem(GC);S.chat=[];save();render()}}
 function applyKcal(d){S.targets.kcal=Math.max(1700,Math.min(2400,S.targets.kcal+d));save();render()}
 function setPhase(p){S.phase=p;save();render()}
