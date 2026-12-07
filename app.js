@@ -203,7 +203,7 @@ function restCard(t,T,f){const kl=T.kcal-t.kcal,pl=T.protein-t.p,left=slotsLeft(
     L.push('Walk 30 min today (~120-150 kcal). Drink water.');
     L.push('Tomorrow: eat your normal plan. Don\'t skip meals or starve - one high day doesn\'t undo the week.')}
   else if(kl<=150&&pl<=10)L.push('<b>On target today 🎯</b> Nothing more needed.');
-  else if(late)L.push(`<b>${pl>0?pl+' g protein':''}${pl>0&&kl>0?' and ':''}${kl>0?kl+' kcal':''} short.</b> Late now - if hungry, curd or whey. Small misses are fine.`);
+  else if(late)L.push(`<b>${pl>0?pl+' g protein':''}${pl>0&&kl>0?' and ':''}${kl>0?kl+' kcal':''} short.</b> Late now - if hungry, a light protein snack. Small misses are fine.`+(()=>{const r=pickSug(Math.max(pl,10),Math.max(150,Math.min(kl,300)),2);return r.out.length?sugChips(r):''})());
   else{L.push(`<b>Left: ${Math.max(0,kl)} kcal · ${Math.max(0,pl)} g protein</b> · meals left: ${left.join(', ')}`);
     if(pl>10){const mm=pl>35&&left.some(x=>x==='lunch'||x==='dinner')?mainMeal(kl-150):null,mp=mm?mm.x[2]:0,mk=mm?mm.x[1]:0;
       if(mm)L.push(`Main meal (${left.includes('lunch')?'lunch':'dinner'}): +${mp} g, ${mk} kcal, ~₹${mm.x[3]}`+sugChips({out:[mm]}));
@@ -413,7 +413,7 @@ function viewCoach(){
   <div class="card"><b>Dates</b>${S.goals.map((g,i)=>`<div class="row" style="margin:8px 0"><span>${esc(g.name)}</span><input type="date" value="${g.date}" onchange="S.goals[${i}].date=this.value;save()"></div>`).join('')||'<div class="mut">No goals yet</div>'}</div>
   <div class="card"><b>Backup &amp; data</b><div class="mut">Last backup: ${localStorage.getItem(BK)||'never'}. Back up weekly - data lives only in this browser.</div><div class="row" style="margin-top:8px"><button class="sec" onclick="exportData()" style="animation:none">Export</button><button class="sec" onclick="$('#imp').click()" style="animation:none">Import</button></div><input id="imp" type="file" accept=".json" style="display:none" onchange="importData(this)">
   </div><div class="card"><b>Restaurant lookup (optional)</b><div class="mut" style="margin:6px 0">Free key from <a href="https://www.firecrawl.dev/app/api-keys" target="_blank" rel="noopener" style="color:var(--a)">firecrawl.dev</a> - used only when you type where a meal is from. Stays on this phone.</div>${localStorage.getItem(FK)?'<div class="row"><span class="mut">Key saved ✓</span><button class="sec sm fix" style="animation:none" onclick="removeFk()">Remove</button></div>':'<input id="fki" type="password" placeholder="fc-..." autocomplete="off"><button class="sec" style="margin-top:8px;animation:none" onclick="saveFk()">Save key</button>'}
-  <div class="mut mono" style="margin-top:10px">App version v10.4</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
+  <div class="mut mono" style="margin-top:10px">App version v10.5</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
 function removeKey(){if(confirm('Remove Gemini key and chat?')){localStorage.removeItem(GK);localStorage.removeItem(GC);S.chat=[];save();render()}}
 function applyKcal(d){S.targets.kcal=Math.max(1700,Math.min(2400,S.targets.kcal+d));save();render()}
 function setPhase(p){S.phase=p;save();render()}
