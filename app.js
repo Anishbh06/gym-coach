@@ -19,7 +19,7 @@ const weekSessions=()=>S.workouts.filter(w=>w.date>=weekStart()).length;
 const gymCount=()=>S.workouts.filter(w=>w.type!=='H').length;
 function curPhase(){if(S.phase)return PLAN.phases.find(p=>p.id===S.phase)||PLAN.phases[0];
   const wk=S.profile?Math.floor(-daysTo(S.profile.start_date)/7):0;return wk>=2?PLAN.phases[1]:PLAN.phases[0]}
-const targetDays=()=>curPhase().days;
+const targetDays=()=>Math.max(curPhase().days,PLAN.profile.goal_days||0);
 function nextWorkout(){const r=curPhase().rotation;const id=r[gymCount()%r.length];return {id,...PLAN.workouts[id]}}
 const exName=n=>S.swaps[n]||n;
 const info=n=>PLAN.info[n]||PLAN.info[Object.keys(S.swaps).find(k=>S.swaps[k]===n)]||null;
@@ -90,7 +90,7 @@ function viewToday(){
   <div class="card hero"><div class="row"><div style="flex:1.2">${g?`<div class="eyebrow">${esc(g.name)}</div><div class="big grad">${left}</div><div style="font-weight:600;margin-bottom:12px">days to go</div>${bar(prog,1)}`:'<div class="mut">Add a goal date in the Review tab</div>'}
   <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap"><span class="pill">🔥 ${streak()} day streak</span><span class="pill">${esc(ph.name)}</span></div></div>
   <div style="flex:.9;text-align:center">${ring(ws/td,112,10,'g',ws+'/'+td,'this week')}</div></div>
-  ${weekStrip()}<div class="mut" style="margin-top:10px">${ws>=PLAN.profile.min_days?'Weekly floor reached ✅ - the rest is a bonus.':ws+' of '+PLAN.profile.min_days+' minimum sessions done this week.'}</div></div>
+  ${weekStrip()}<div class="mut" style="margin-top:10px">${ws>=targetDays()?'Goal of '+targetDays()+' hit 🏆 - great week.':ws>=PLAN.profile.min_days?'Minimum '+PLAN.profile.min_days+' done ✅ - 1 more any day = goal of '+targetDays()+'.':ws+' of '+PLAN.profile.min_days+' minimum · goal '+targetDays()+' this week.'}</div></div>
   ${backupDue()?`<div class="card" style="border-color:var(--ora)"><div class="row"><div><b>Back up your data</b><div class="mut">Everything lives only in this browser. Clearing it deletes your history.</div></div><button class="sm fix" onclick="exportData()">Back up</button></div></div>`:''}
   <div class="card"><div class="row"><div><div class="eyebrow">${doneToday?'done today ✅':'up next'} · ${esc(ph.label)}</div><div style="font-size:22px;font-weight:800;letter-spacing:-.02em">${esc(nw.name)}${sess.light?' <span class="pill">light</span>':''}</div></div><div class="fix mut mono">~${sess.light?25:ph.id===1?35:45} min</div></div>
   <div class="row" style="gap:6px;margin:12px 0 4px"><span class="mut fix" style="font-size:13px">Energy</span>${eb('low','😴 Low')}${eb('ok','😐 OK')}${eb('high','⚡ Great')}</div>
@@ -421,7 +421,7 @@ function viewCoach(){
   <div class="card"><b>Dates</b>${S.goals.map((g,i)=>`<div class="row" style="margin:8px 0"><span>${esc(g.name)}</span><input type="date" value="${g.date}" onchange="S.goals[${i}].date=this.value;save()"></div>`).join('')||'<div class="mut">No goals yet</div>'}</div>
   <div class="card"><b>Backup &amp; data</b><div class="mut">Last backup: ${localStorage.getItem(BK)||'never'}. Back up weekly - data lives only in this browser.</div><div class="row" style="margin-top:8px"><button class="sec" onclick="exportData()" style="animation:none">Export</button><button class="sec" onclick="$('#imp').click()" style="animation:none">Import</button></div><input id="imp" type="file" accept=".json" style="display:none" onchange="importData(this)">
   </div><div class="card"><b>Restaurant lookup (optional)</b><div class="mut" style="margin:6px 0">Free key from <a href="https://www.firecrawl.dev/app/api-keys" target="_blank" rel="noopener" style="color:var(--a)">firecrawl.dev</a> - used only when you type where a meal is from. Stays on this phone.</div>${localStorage.getItem(FK)?'<div class="row"><span class="mut">Key saved ✓</span><button class="sec sm fix" style="animation:none" onclick="removeFk()">Remove</button></div>':'<input id="fki" type="password" placeholder="fc-..." autocomplete="off"><button class="sec" style="margin-top:8px;animation:none" onclick="saveFk()">Save key</button>'}
-  <div class="mut mono" style="margin-top:10px">App version v11.3</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
+  <div class="mut mono" style="margin-top:10px">App version v11.4</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
 function removeKey(){if(confirm('Remove Gemini key and chat?')){localStorage.removeItem(GK);localStorage.removeItem(GC);S.chat=[];save();render()}}
 function applyKcal(d){S.targets.kcal=Math.max(1700,Math.min(2400,S.targets.kcal+d));save();render()}
 function setPhase(p){S.phase=p;save();render()}
