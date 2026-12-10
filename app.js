@@ -85,7 +85,7 @@ function viewToday(){
   const water=S.water[today()]||0,wT=Math.round(t.water_l*4),steps=S.steps[today()]||0,td=targetDays();
   const doneToday=S.workouts.some(w=>w.date===today()),sess=sessionFor(nw),q=QUOTES[Math.floor(Date.now()/864e5)%QUOTES.length];
   const eb=(v,l)=>`<button class="${en===v?'':'sec'}" onclick="setEnergy('${v}')" style="min-height:44px;padding:0 8px;animation:none">${l}</button>`;
-  return `<div><div class="row"><div class="eyebrow">// ${hi}</div><button class="sec sm fix" style="animation:none;min-height:34px" onclick="cycleTheme()">🌓 ${localStorage.getItem('gymcoach.theme')||'auto'}</button></div><h1>Let's get <span class="grad">1% better</span></h1><div class="term">${esc(q)}</div></div>
+  return `<div><div class="row"><div class="eyebrow">// ${hi}</div><div class="fix" style="display:flex;gap:6px"><a class="sec sm" href="${HOME}" style="animation:none;min-height:34px;display:inline-flex;align-items:center;padding:0 12px;border-radius:10px;text-decoration:none;color:inherit;border:1px solid var(--ov)">⌂ Home</a><button class="sec sm" style="animation:none;min-height:34px" onclick="cycleTheme()">🌓 ${localStorage.getItem('gymcoach.theme')||'auto'}</button></div></div><h1>Let's get <span class="grad">1% better</span></h1><div class="term">${esc(q)}</div></div>
   <div class="card hero"><div class="row"><div style="flex:1.2">${g?`<div class="eyebrow">${esc(g.name)}</div><div class="big grad">${left}</div><div style="font-weight:600;margin-bottom:12px">days to go</div>${bar(prog,1)}`:'<div class="mut">Add a goal date in the Review tab</div>'}
   <div style="margin-top:12px;display:flex;gap:6px;flex-wrap:wrap"><span class="pill">🔥 ${streak()} day streak</span><span class="pill">${esc(ph.name)}</span></div></div>
   <div style="flex:.9;text-align:center">${ring(ws/td,112,10,'g',ws+'/'+td,'this week')}</div></div>
@@ -416,7 +416,7 @@ function viewCoach(){
   <div class="card"><b>Dates</b>${S.goals.map((g,i)=>`<div class="row" style="margin:8px 0"><span>${esc(g.name)}</span><input type="date" value="${g.date}" onchange="S.goals[${i}].date=this.value;save()"></div>`).join('')||'<div class="mut">No goals yet</div>'}</div>
   <div class="card"><b>Backup &amp; data</b><div class="mut">Last backup: ${localStorage.getItem(BK)||'never'}. Back up weekly - data lives only in this browser.</div><div class="row" style="margin-top:8px"><button class="sec" onclick="exportData()" style="animation:none">Export</button><button class="sec" onclick="$('#imp').click()" style="animation:none">Import</button></div><input id="imp" type="file" accept=".json" style="display:none" onchange="importData(this)">
   </div><div class="card"><b>Restaurant lookup (optional)</b><div class="mut" style="margin:6px 0">Free key from <a href="https://www.firecrawl.dev/app/api-keys" target="_blank" rel="noopener" style="color:var(--a)">firecrawl.dev</a> - used only when you type where a meal is from. Stays on this phone.</div>${localStorage.getItem(FK)?'<div class="row"><span class="mut">Key saved ✓</span><button class="sec sm fix" style="animation:none" onclick="removeFk()">Remove</button></div>':'<input id="fki" type="password" placeholder="fc-..." autocomplete="off"><button class="sec" style="margin-top:8px;animation:none" onclick="saveFk()">Save key</button>'}
-  <div class="mut mono" style="margin-top:10px">App version v10.9</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
+  <div class="mut mono" style="margin-top:10px">App version v11</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
 function removeKey(){if(confirm('Remove Gemini key and chat?')){localStorage.removeItem(GK);localStorage.removeItem(GC);S.chat=[];save();render()}}
 function applyKcal(d){S.targets.kcal=Math.max(1700,Math.min(2400,S.targets.kcal+d));save();render()}
 function setPhase(p){S.phase=p;save();render()}
@@ -434,7 +434,12 @@ function saveSetup(){const w=+$('#sw').value,h=+$('#sh').value;if(!(w>30&&w<250&
   S.profile={weight:w,height_cm:h,age:+$('#sa').value||null,start_date:today()};S.body=[{date:today(),weight:w,waist:null}];
   S.goals=[['g1n','g1d'],['g2n','g2d']].map(([n,d])=>({name:$('#'+n).value.trim()||'Goal',date:$('#'+d).value})).filter(g=>g.date);save();render()}
 const TABS=[['today','Today','🏠'],['food','Food','🍗'],['chat','Coach','💬'],['progress','Progress','📈'],['coach','Review','🧠']];
-function go(t){tab=t;render();window.scrollTo(0,0)}
+function go(t){tab=t;render();window.scrollTo(0,0);if(TABS.some(x=>x[0]===t))history.replaceState(null,'','#'+t)}
+// open a tab from the Home screen link (…/gym-coach/#food)
+const HOME='https://anishbh06.github.io/life-launcher/';
+const hashTab=()=>{const h=location.hash.slice(1);return ['today','food','chat','progress','coach'].includes(h)?h:''};
+if(hashTab())tab=hashTab();
+addEventListener('hashchange',()=>{const h=hashTab();if(h&&h!==tab)go(h)});
 function render(){
   const v=!S.profile?viewSetup:{today:viewToday,workout:viewWorkout,food:viewFood,progress:viewProgress,coach:viewCoach,chat:viewChat}[tab];
   $('#app').innerHTML=v();if(tab==='workout')updWo();
