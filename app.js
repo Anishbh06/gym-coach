@@ -14,6 +14,7 @@ function fix(s){s.water=s.water||{};s.pantry=s.pantry||[];s.budget=s.budget||200
 function save(){localStorage.setItem(KEY,JSON.stringify(S))}
 const daysTo=d=>Math.ceil((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5);
 function weekStart(){const d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));return ymd(d)}
+function gymDays(dt){const m=new Date(dt);m.setDate(m.getDate()-((m.getDay()+6)%7));const o=(PLAN.profile.gym_days_week||{})[ymd(m)];return o||PLAN.profile.gym_days||[]}
 const weekSessions=()=>S.workouts.filter(w=>w.date>=weekStart()).length;
 const gymCount=()=>S.workouts.filter(w=>w.type!=='H').length;
 function curPhase(){if(S.phase)return PLAN.phases.find(p=>p.id===S.phase)||PLAN.phases[0];
@@ -105,12 +106,12 @@ function viewToday(){
   <div class="card tile" style="grid-column:span 2"><span class="lab">Water</span>${ring(water/wT,84,8,'g',water,'/'+wT+' 🥛')}<div class="row" style="width:100%"><button class="sm sec" onclick="addWater(-1)">−</button><button class="sm" onclick="addWater(1)">+1</button></div></div></div>`;
 }
 function weekStrip(){const W=new Set(S.workouts.map(w=>w.date)),d=new Date();d.setDate(d.getDate()-((d.getDay()+6)%7));let h='';
-  const G=PLAN.profile.gym_days||[];
+  const G=gymDays(new Date(d));
   for(const L of 'MTWTFSS'){const k=ymd(d),on=W.has(k),t=k===today(),pl=!on&&G.includes(d.getDay());h+=`<div style="text-align:center;flex:1"><div class="mut mono" style="font-size:10px">${L}</div><div style="margin-top:4px;height:30px;border-radius:10px;display:grid;place-items:center;background:${on?'linear-gradient(135deg,#2dd4bf,#818cf8)':'var(--ov)'};${t?'outline:2px solid var(--a);':pl?'outline:1px dashed var(--a);':''}color:${on?'#07080c':'inherit'};font-weight:800">${on?'✓':pl?'🏋':''}</div></div>`;d.setDate(d.getDate()+1)}
   return `<div class="row" style="gap:6px;margin-top:14px">${h}</div><div class="mut" style="margin-top:8px">${gymDayMsg()}</div>`}
-function gymDayMsg(){const G=PLAN.profile.gym_days||[],N=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],d=new Date();if(!G.length)return '';
-  if(G.includes(d.getDay()))return S.workouts.some(w=>w.date===today())?'Gym day done ✅':'🏋 Gym day today - any time works, even 20 min counts.';
-  for(let i=1;i<8;i++){d.setDate(d.getDate()+1);if(G.includes(d.getDay()))return 'Next gym day: '+N[d.getDay()]+' ('+G.map(x=>N[x]).join(' · ')+'), any time.'}return ''}
+function gymDayMsg(){const N=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],d=new Date();if(!gymDays(d).length)return '';
+  if(gymDays(d).includes(d.getDay()))return S.workouts.some(w=>w.date===today())?'Gym day done ✅':'🏋 Gym day today - any time works, even 20 min counts.';
+  for(let i=1;i<14;i++){d.setDate(d.getDate()+1);if(gymDays(d).includes(d.getDay()))return 'Next gym day: '+N[d.getDay()]+' '+d.getDate()+', any time.'}return ''}
 function saveSteps(){const el=$('#steps');if(el.value!==''&&+el.value>=0){S.steps[today()]=+el.value;save();render()}}
 function addWater(n){S.water[today()]=Math.max(0,(S.water[today()]||0)+n);save();render()}
 
@@ -420,7 +421,7 @@ function viewCoach(){
   <div class="card"><b>Dates</b>${S.goals.map((g,i)=>`<div class="row" style="margin:8px 0"><span>${esc(g.name)}</span><input type="date" value="${g.date}" onchange="S.goals[${i}].date=this.value;save()"></div>`).join('')||'<div class="mut">No goals yet</div>'}</div>
   <div class="card"><b>Backup &amp; data</b><div class="mut">Last backup: ${localStorage.getItem(BK)||'never'}. Back up weekly - data lives only in this browser.</div><div class="row" style="margin-top:8px"><button class="sec" onclick="exportData()" style="animation:none">Export</button><button class="sec" onclick="$('#imp').click()" style="animation:none">Import</button></div><input id="imp" type="file" accept=".json" style="display:none" onchange="importData(this)">
   </div><div class="card"><b>Restaurant lookup (optional)</b><div class="mut" style="margin:6px 0">Free key from <a href="https://www.firecrawl.dev/app/api-keys" target="_blank" rel="noopener" style="color:var(--a)">firecrawl.dev</a> - used only when you type where a meal is from. Stays on this phone.</div>${localStorage.getItem(FK)?'<div class="row"><span class="mut">Key saved ✓</span><button class="sec sm fix" style="animation:none" onclick="removeFk()">Remove</button></div>':'<input id="fki" type="password" placeholder="fc-..." autocomplete="off"><button class="sec" style="margin-top:8px;animation:none" onclick="saveFk()">Save key</button>'}
-  <div class="mut mono" style="margin-top:10px">App version v11.2</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
+  <div class="mut mono" style="margin-top:10px">App version v11.3</div>${localStorage.getItem(GK)?'<button class="sec sm" style="margin-top:10px;animation:none" onclick="removeKey()">Remove Gemini key</button>':''}</div>`}
 function removeKey(){if(confirm('Remove Gemini key and chat?')){localStorage.removeItem(GK);localStorage.removeItem(GC);S.chat=[];save();render()}}
 function applyKcal(d){S.targets.kcal=Math.max(1700,Math.min(2400,S.targets.kcal+d));save();render()}
 function setPhase(p){S.phase=p;save();render()}
