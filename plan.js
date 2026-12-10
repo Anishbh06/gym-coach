@@ -1,7 +1,7 @@
 // Plan data. Rotation = next workout in order (not fixed weekdays), so a missed day never skips a session.
 // Beginner logic (ACSM novice guidance): start with 2 sets, machines first, effort RPE 6, 3 full-body days; add volume after 2 weeks.
 const PLAN = {
-  profile: {diet:'non-veg', gym_time:'morning', min_days:3},
+  profile: {diet:'non-veg', gym_time:'any', min_days:3, gym_days:[5,6,0]}, // gym_days: JS getDay (5=Fri 6=Sat 0=Sun); time flexible,
   targets: {kcal:1850, protein:140, steps:9000, water_l:3, sleep_h:7, sat_fat_g_max:15, salt_g_max:5},
   phases: [
     {id:1, name:'Foundation', label:'Weeks 1-2', days:3, effort:'RPE 6 - stop with 3-4 reps still in the tank', rotation:['FA','FB','FC'],
